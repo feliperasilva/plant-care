@@ -1,39 +1,128 @@
-# AGENTS.md
+# AGENTS.md — Instruções do Backend (`plant-care/backend`)
 
-## NestJS
+Este arquivo define as instruções específicas para trabalhar no diretório `backend/` do **PlantCare**, complementando as regras globais de [../GEMINI.md](../GEMINI.md) e a especificação de produto em [../SPEC.md](../SPEC.md).
 
-This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
+---
 
-Nest has first-party packages for these, so check them before adding another library or writing your own:
+## 1. Stack e Estado Atual do Projeto
 
-- Databases: [`@nestjs/typeorm`](https://docs.nestjs.com/data/typeorm.md), [`@nestjs/drizzle`](https://docs.nestjs.com/data/drizzle.md), [`@nestjs/mongoose`](https://docs.nestjs.com/data/mongodb.md), [`@nestjs/sequelize`](https://docs.nestjs.com/data/sequelize.md).
-- OpenAPI: [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction.md). GraphQL: [`@nestjs/graphql`](https://docs.nestjs.com/graphql/quick-start.md). WebSockets: [`@nestjs/websockets`](https://docs.nestjs.com/websockets/gateways.md). Microservices: [`@nestjs/microservices`](https://docs.nestjs.com/microservices/basics.md).
-- Sign-in: [`@nestjs/authentication`](https://docs.nestjs.com/security/authentication.md). Permissions: [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization.md). Rate limiting: [`@nestjs/throttler`](https://docs.nestjs.com/security/rate-limiting.md).
-- Configuration: [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md). Caching: [`@nestjs/cache-manager`](https://docs.nestjs.com/data/caching.md). Health checks: [`@nestjs/terminus`](https://docs.nestjs.com/reliability/terminus.md). Events inside the app: [`@nestjs/event-emitter`](https://docs.nestjs.com/application/events.md).
-- Email: [`@nestjs/mail`](https://docs.nestjs.com/application/mail.md). Files, S3 included: [`@nestjs/storage`](https://docs.nestjs.com/application/file-storage.md). Translations: [`@nestjs/i18n`](https://docs.nestjs.com/application/i18n.md).
-- Retries, timeouts and circuit breakers: [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md).
-- Idempotency keys: [`@nestjs/idempotency`](https://docs.nestjs.com/reliability/idempotency.md). Transactional outbox: [`@nestjs/outbox`](https://docs.nestjs.com/reliability/outbox.md). Sending and receiving webhooks: [`@nestjs/webhooks`](https://docs.nestjs.com/http/webhooks.md).
-- Queues: [`@nestjs/bullmq`](https://docs.nestjs.com/application/queues.md). Scheduled jobs: [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md).
-- Running a scheduled job on one instance, and locks: [`@nestjs/locks`](https://docs.nestjs.com/reliability/locks.md). Processes that take days: [`@nestjs/workflows`](https://docs.nestjs.com/reliability/workflows.md).
-- Language models, tools and agents: [`@nestjs/ai`](https://docs.nestjs.com/ai/overview.md). MCP servers: [`@nestjs/mcp`](https://docs.nestjs.com/mcp/overview.md).
+- **Framework:** NestJS v12 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` `^12.0.1`).
+- **Linguagem / Compilação:** TypeScript (`^6.0.2`) com `strict: true` (`strictPropertyInitialization: false`), `module: "nodenext"`, `moduleResolution: "nodenext"`, `target: "ES2023"`.
+- **Banco de Dados e ORM (stack definida):** **MySQL** com **Prisma ORM** *(a ser instalado/configurado após confirmação do usuário)*.
+- **Cache e Infraestrutura (stack definida):** **Redis** e **Docker** *(a serem configurados após confirmação do usuário)*.
+- **Lint e Formatação:** `oxlint --type-aware src/ test/` (com `typescript/no-floating-promises: "error"` em `.oxlintrc.json`) e `prettier`.
+- **Testes:** Jest 30 (`ts-jest`), com testes unitários (`*.spec.ts`) em `src/` e testes e2e (`*.e2e-spec.ts`) em `test/`.
+- **Ponto de entrada:**
+  - `src/main.ts` inicializa o `AppModule` e escuta em `process.env.PORT ?? 3000`.
+  - `src/app.module.ts` é o módulo raiz que importa os demais módulos de domínio.
 
-Validation works with Zod, Valibot, ArkType or any other Standard Schema library, with no classes or decorator metadata: `StandardSchemaValidationPipe` with `@Body({ schema })` or `@Param('id', { schema })` (https://docs.nestjs.com/application/validation.md). `class-validator` still works, through `ValidationPipe`.
+---
 
-`NodeAdapter` from `@nestjs/platform-node` is the fastest HTTP adapter, ahead of Fastify (https://docs.nestjs.com/http/performance.md).
+## 2. Documentação do NestJS v12 (Não Confiar Apenas na Memória)
 
-A route handler can return a web `Response`, a `ReadableStream` or an async generator, and Nest streams it as it's produced (https://docs.nestjs.com/http/streaming-responses.md).
+Este projeto usa **NestJS 12**, que traz APIs e pacotes mais recentes do que versões anteriores. Antes de implementar recursos de infraestrutura, validação ou integrações usando APIs novas do NestJS, consulte a documentação oficial indexada em `https://docs.nestjs.com/llms.txt` (um arquivo Markdown por capítulo).
 
-Nest's packages are ESM only. A CommonJS project loads them through `require(esm)`, which needs Node.js 20.19+ or 22.12+, and doesn't have to convert (https://docs.nestjs.com/migration-guide.md).
+### Pacotes oficiais disponíveis no ecossistema NestJS
 
-In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and the e2e test is in `test/`; Jest runs them (`npm test`, `npm run test:e2e`).
+Antes de sugerir bibliotecas de terceiros ou criar implementações manuais, verifique os pacotes first-party do NestJS (**lembrando que instalar qualquer dependência exige justificativa e confirmação explícita do usuário, conforme [../GEMINI.md](../GEMINI.md)**):
 
-When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
+- **Banco de dados / ORM:** A decisão definida para este projeto é **MySQL + Prisma ORM** ([receita oficial NestJS + Prisma](https://docs.nestjs.com/recipes/prisma.md)). **Não** proponha ou introduza outros ORMs/bancos (como TypeORM, Drizzle, Mongoose ou Sequelize).
+- **Configuração e Cache:** [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md) e [`@nestjs/cache-manager`](https://docs.nestjs.com/data/caching.md) (para integração com **Redis**, além de [`@nestjs/bullmq`](https://docs.nestjs.com/application/queues.md) caso haja filas no futuro).
+- **Documentação e APIs:** [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction.md), [`@nestjs/graphql`](https://docs.nestjs.com/graphql/quick-start.md), [`@nestjs/websockets`](https://docs.nestjs.com/websockets/gateways.md), [`@nestjs/microservices`](https://docs.nestjs.com/microservices/basics.md).
+- **Segurança:** [`@nestjs/authentication`](https://docs.nestjs.com/security/authentication.md), [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization.md), [`@nestjs/throttler`](https://docs.nestjs.com/security/rate-limiting.md).
+- **Confiabilidade e Tarefas:** [`@nestjs/terminus`](https://docs.nestjs.com/reliability/terminus.md), [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md), [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md), [`@nestjs/bullmq`](https://docs.nestjs.com/application/queues.md).
+- **Eventos, Arquivos e I18n:** [`@nestjs/event-emitter`](https://docs.nestjs.com/application/events.md), [`@nestjs/storage`](https://docs.nestjs.com/application/file-storage.md), [`@nestjs/mail`](https://docs.nestjs.com/application/mail.md), [`@nestjs/i18n`](https://docs.nestjs.com/application/i18n.md).
 
-## Production data: NestJS Observe
+### Recursos importantes do NestJS 12
 
-This app's production telemetry - traces, errors, logs and metrics - goes to [NestJS Observe](https://observe.nestjs.com). Until `ObserveModule` is registered in `src/app.module.ts`, nothing is sent: `npx @nestjs/observe link` sets it up in one step - it installs `@nestjs/observe`, wires it into the app, and writes the key pair (`OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`) to `.env`.
+- **Validação:** Suporta Zod, Valibot, ArkType ou qualquer biblioteca compatível com Standard Schema sem decorators/metadados via `StandardSchemaValidationPipe` (`@Body({ schema })` ou `@Param('id', { schema })` — [docs](https://docs.nestjs.com/application/validation.md)), além do `ValidationPipe` tradicional com `class-validator`.
+- **Streaming:** Handlers de rota podem retornar `Response`, `ReadableStream` ou async generators ([docs](https://docs.nestjs.com/http/streaming-responses.md)).
+- **ESM:** Os pacotes do NestJS são ESM-only (carregados em CommonJS via `require(esm)` em Node.js 20.19+ / 22.12+).
 
-When a task depends on how the app behaves in production - an error users hit, a slow endpoint, a failing job, whether a release made things worse - work from that data, not from the code alone:
+---
 
-- The Observe MCP server answers those questions directly: errors with their traces and logs, slow operations, jobs, and what a release changed (`find_regressions`, `diff_release`). It is included on the Pro plan and above. In Claude Code: `claude mcp add observe --transport http https://observe-api.nestjs.com/mcp`, and the client opens a browser to approve. Other clients: https://www.observe.nestjs.com/documentation/mcp
-- Without it, the user can open the request or error in the Observe dashboard and click **Copy agent prompt**, which hands over that page's trace, stack and logs as text.
+## 3. Arquitetura e Padrões de Código
+
+### Clean Code e Princípios SOLID
+
+Todo código do `backend/` deve seguir **Clean Code** e **SOLID** como padrão de qualidade:
+
+- **Clean Code:**
+  - Use nomes claros e autoexplicativos em inglês para classes, métodos, variáveis e DTOs (evite abreviações obscuras).
+  - Mantenha funções e métodos pequenos, coesos, com aninhamento raso (prefira *early returns*) e sem duplicação de lógica ou código morto.
+  - Evite números mágicos e literais repetidos; extraia constantes nomeadas ou configurações.
+  - Comente apenas o **porquê** de decisões não óbvias, nunca o **o quê** que o próprio código já expressa.
+- **SOLID aplicado ao NestJS:**
+  - **S (Single Responsibility):** controllers apenas lidam com HTTP e validação de entrada; services concentram regras de negócio coesas (evite services "Deus"); infraestrutura (Prisma, Redis, clientes externos) fica isolada em módulos/serviços próprios.
+  - **O (Open/Closed):** prefira polimorfismo, estratégias ou composição via DI do NestJS para novos comportamentos em vez de cadeias crescentes de `if/else` ou `switch`.
+  - **L (Liskov Substitution):** implementações que compartilham uma mesma interface/contrato (ex.: provedores de clima ou camadas de persistência) devem honrar os mesmos retornos e semântica de erro.
+  - **I (Interface Segregation):** defina interfaces pequenas e específicas para cada consumidor, evitando contratos genéricos inchados.
+  - **D (Dependency Inversion):** faça regras de negócio dependerem de abstrações/contratos (usando tokens de injeção do NestJS com `@Inject(...)` quando apropriado) para desacoplar integrações externas/banco e facilitar testes unitários.
+
+### Convenções do Projeto
+
+- **Organização por módulo de domínio:** Estruture novos recursos em `src/<feature>/` (ex.: `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, `dto/`, `entities/` ou tipos, e `<feature>.service.spec.ts` / `<feature>.controller.spec.ts`), importando o módulo em `src/app.module.ts`.
+- **Separação de responsabilidades:**
+  - **Controllers:** Apenas definição de rotas HTTP, validação/extração de entrada (`@Body`, `@Param`, `@Query`) e retorno/status HTTP. Não coloque lógica de negócio em controllers.
+  - **Services:** Toda lógica de negócio, orquestração e chamadas a APIs externas ou camada de persistência.
+- **Validação e contratos:** Sempre valide entradas HTTP com DTOs/schemas explícitos e defina tipos claros para respostas e parâmetros públicos.
+- **Promises e Async/Await:** O `oxlint` impõe `typescript/no-floating-promises: "error"`. Toda Promise deve ser aguardada (`await`), retornada ou tratada explicitamente.
+- **Erros e integrações externas:**
+  - Utilize as exceções HTTP padrão do NestJS (`BadRequestException`, `NotFoundException`, `ServiceUnavailableException`, etc.).
+  - Trate falhas de rede, timeouts e respostas inválidas de serviços externos de forma resiliente, sem expor detalhes internos ou stack traces na resposta HTTP.
+- **Configuração:** Nunca deixe chaves de API, segredos, `DATABASE_URL`, credenciais do Redis ou URLs de ambiente fixos no código; use variáveis de ambiente (`process.env` ou `@nestjs/config`).
+- **Banco de Dados e Prisma ORM:**
+  - Centralize a conexão em um módulo dedicado (`src/prisma/prisma.module.ts` e `src/prisma/prisma.service.ts`) usando `PrismaClient`.
+  - Nunca altere `prisma/schema.prisma` nem execute migrations sem confirmação explícita do usuário (regra de [../GEMINI.md](../GEMINI.md)).
+  - Após alterações aprovadas no schema, garanta a atualização do Prisma Client (`npx prisma generate`).
+  - Controle o mapeamento de saída nos controllers/services para não expor campos internos ou sensíveis diretamente de modelos do Prisma.
+- **Cache e Redis:**
+  - Centralize a configuração do cliente/cache Redis em módulo dedicado, utilizando prefixos de chave claros e TTL explícito para evitar dados obsoletos ou crescimento descontrolado de memória.
+  - Trate indisponibilidade temporária do Redis de forma resiliente quando possível (sem derrubar fluxos que possam consultar a fonte primária).
+- **Docker e Ambiente Local:**
+  - Mantenha `Dockerfile`, `.dockerignore` e `docker-compose.yml` reproduzíveis, sem segredos hardcoded (referencie `.env` e forneça `.env.example` quando aplicável).
+- **Idioma no código:** Identificadores, DTOs, tipos, comentários e mensagens de commit devem estar em **inglês** (conforme [../GEMINI.md](../GEMINI.md)).
+
+---
+
+## 4. Comandos e Verificações
+
+Execute os comandos dentro de `backend/`:
+
+```bash
+npm run start:dev   # Servidor de desenvolvimento em watch mode
+npm run lint        # oxlint --type-aware src/ test/
+npm run format      # Formatação com Prettier em src/ e test/
+npm run build       # Compilação (nest build)
+npm test            # Testes unitários (*.spec.ts)
+npm run test:e2e    # Testes end-to-end (test/*.e2e-spec.ts)
+```
+
+### Banco de Dados e Prisma (quando configurado)
+
+```bash
+npx prisma generate     # Atualiza o Prisma Client após mudanças no schema
+npx prisma migrate dev  # Cria/aplica migration em desenvolvimento (exige confirmação prévia)
+npx prisma studio       # Interface visual para inspecionar dados no MySQL
+```
+
+### Docker (quando configurado)
+
+```bash
+docker compose up -d      # Sobe os serviços locais (ex.: MySQL e Redis) em background
+docker compose down       # Para e remove os containers do ambiente local
+docker compose logs -f    # Acompanha os logs dos containers
+```
+
+### Estratégia de Testes e Critério de Conclusão
+
+- **Localização:** Testes unitários ficam ao lado do código em `src/**/*.spec.ts`; testes e2e ficam em `test/*.e2e-spec.ts`.
+- **Escopo:** Quando a tarefa especificar como testar, siga a instrução. Caso contrário, cubra o comportamento criado ou alterado com testes unitários focados (mockando dependências externas como APIs HTTP/banco), e adicione/atualize testes e2e quando houver novos endpoints ou fluxos relevantes.
+- **Conclusão:** Antes de considerar qualquer tarefa do backend concluída, execute `npm run lint`, `npm test` e `npm run test:e2e` (e `npm run build` após mudanças estruturais ou de tipagem), ou informe explicitamente caso alguma verificação não tenha sido executada e o motivo.
+
+---
+
+## 5. Telemetria em Produção (Opcional — NestJS Observe)
+
+- O template do projeto prevê suporte opcional ao [NestJS Observe](https://observe.nestjs.com) para traces, erros, logs e métricas.
+- Caso o usuário solicite investigar erros de produção ou configurar telemetria posteriormente, `npx @nestjs/observe link` configura `@nestjs/observe` no `src/app.module.ts` e gera `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` no `.env` (sempre pedir confirmação antes de instalar pacotes ou alterar arquivos de ambiente).
