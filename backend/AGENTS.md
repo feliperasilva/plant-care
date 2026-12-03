@@ -61,7 +61,11 @@ Todo código do `backend/` deve seguir **Clean Code** e **SOLID** como padrão d
 
 ### Convenções do Projeto
 
-- **Organização por módulo de domínio:** Estruture novos recursos em `src/<feature>/` (ex.: `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, `dto/`, `entities/` ou tipos, e `<feature>.service.spec.ts` / `<feature>.controller.spec.ts`), importando o módulo em `src/app.module.ts`.
+- **Organização por módulo de domínio:** Estruture novos recursos em `src/modules/<feature>/` (ex.: `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, `dto/`, contratos/interfaces e `<feature>.service.spec.ts` / `<feature>.controller.spec.ts`), importando o módulo em `src/app.module.ts`.
+- **Camadas transversais e infraestrutura:**
+  - `src/common/`: contratos compartilhados (`contracts/`), filtros globais (`filters/`), pipes e utilitários transversais.
+  - `src/config/`: leitura e validação centralizada de configurações e variáveis de ambiente.
+  - `src/infrastructure/`: adaptadores e módulos de infraestrutura externa (`prisma/`, `redis/`).
 - **Separação de responsabilidades:**
   - **Controllers:** Apenas definição de rotas HTTP, validação/extração de entrada (`@Body`, `@Param`, `@Query`) e retorno/status HTTP. Não coloque lógica de negócio em controllers.
   - **Services:** Toda lógica de negócio, orquestração e chamadas a APIs externas ou camada de persistência.
@@ -72,12 +76,12 @@ Todo código do `backend/` deve seguir **Clean Code** e **SOLID** como padrão d
   - Trate falhas de rede, timeouts e respostas inválidas de serviços externos de forma resiliente, sem expor detalhes internos ou stack traces na resposta HTTP.
 - **Configuração:** Nunca deixe chaves de API, segredos, `DATABASE_URL`, credenciais do Redis ou URLs de ambiente fixos no código; use variáveis de ambiente (`process.env` ou `@nestjs/config`).
 - **Banco de Dados e Prisma ORM:**
-  - Centralize a conexão em um módulo dedicado (`src/prisma/prisma.module.ts` e `src/prisma/prisma.service.ts`) usando `PrismaClient`.
+  - Centralize a conexão em um módulo dedicado (`src/infrastructure/prisma/prisma.module.ts` e `src/infrastructure/prisma/prisma.service.ts`) usando `PrismaClient`.
   - Nunca altere `prisma/schema.prisma` nem execute migrations sem confirmação explícita do usuário (regra de [../GEMINI.md](../GEMINI.md)).
   - Após alterações aprovadas no schema, garanta a atualização do Prisma Client (`npx prisma generate`).
   - Controle o mapeamento de saída nos controllers/services para não expor campos internos ou sensíveis diretamente de modelos do Prisma.
 - **Cache e Redis:**
-  - Centralize a configuração do cliente/cache Redis em módulo dedicado, utilizando prefixos de chave claros e TTL explícito para evitar dados obsoletos ou crescimento descontrolado de memória.
+  - Centralize a configuração do cliente/cache Redis em módulo dedicado (`src/infrastructure/redis/`), implementando a abstração `CachePort` (`src/common/contracts/cache.port.ts`), utilizando prefixos de chave claros e TTL explícito para evitar dados obsoletos ou crescimento descontrolado de memória.
   - Trate indisponibilidade temporária do Redis de forma resiliente quando possível (sem derrubar fluxos que possam consultar a fonte primária).
 - **Docker e Ambiente Local:**
   - Mantenha `Dockerfile`, `.dockerignore` e `docker-compose.yml` reproduzíveis, sem segredos hardcoded (referencie `.env` e forneça `.env.example` quando aplicável).

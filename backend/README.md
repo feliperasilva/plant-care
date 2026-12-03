@@ -33,19 +33,19 @@ API backend do aplicativo **PlantCare**, construída com **NestJS** e **TypeScri
 npm install
 ```
 
-2. Configure as variáveis de ambiente em um arquivo `.env` na raiz de `backend/` (quando a infraestrutura for configurada):
+2. Copie `.env.example` para `.env` na raiz de `backend/` e ajuste as variáveis conforme necessário:
 
-```env
-PORT=3000
-DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/plant_care"
-REDIS_URL="redis://localhost:6379"
+```bash
+cp .env.example .env
 ```
 
-3. *(Quando Docker estiver configurado)* Suba os containers de banco e cache (MySQL e Redis):
+3. Suba os containers de banco e cache (MySQL e Redis) via Docker Compose:
 
 ```bash
 docker compose up -d
 ```
+
+*(Opcional: para subir também o container da API, use `docker compose --profile app up -d --build`.)*
 
 4. *(Quando o Prisma estiver configurado)* Gere o client e execute as migrations:
 
@@ -108,6 +108,15 @@ npm run test:cov
 ```text
 backend/
 ├── src/
+│   ├── common/
+│   │   ├── contracts/
+│   │   └── filters/
+│   ├── config/
+│   ├── infrastructure/
+│   │   ├── prisma/
+│   │   └── redis/
+│   ├── modules/
+│   │   └── health/
 │   ├── app.controller.ts
 │   ├── app.controller.spec.ts
 │   ├── app.module.ts
@@ -116,7 +125,11 @@ backend/
 ├── test/
 │   ├── app.e2e-spec.ts
 │   └── jest-e2e.json
+├── .dockerignore
+├── .env.example
 ├── AGENTS.md
+├── Dockerfile
+├── docker-compose.yml
 ├── package.json
 └── tsconfig.json
 ```
