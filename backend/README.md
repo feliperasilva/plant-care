@@ -9,10 +9,11 @@ API backend do aplicativo **PlantCare**, construída com **NestJS** e **TypeScri
 - **Runtime:** Node.js (v20.19+ / v22.12+ / v24)
 - **Framework:** [NestJS v12](https://nestjs.com/) (`@nestjs/platform-express`)
 - **Linguagem:** TypeScript (`strict: true`)
-- **Banco de Dados:** MySQL *(em definição/configuração inicial)*
-- **ORM:** Prisma ORM *(em definição/configuração inicial)*
-- **Cache / Mensageria:** Redis *(em definição/configuração inicial)*
-- **Containerização:** Docker & Docker Compose *(em definição/configuração inicial)*
+- **Banco de Dados:** MySQL *(configurado)*
+- **ORM:** Prisma ORM *(configurado)*
+- **Cache / Mensageria:** Redis *(configurado)*
+- **Containerização:** Docker & Docker Compose *(configurado)*
+- **Integrações Externas Planejadas:** Open-Meteo (clima) e [PlantNet API](https://my.plantnet.org/pricing) (identificação de espécies)
 - **Lint e Formatação:** Oxlint (`--type-aware`) e Prettier
 - **Testes:** Jest e Supertest
 

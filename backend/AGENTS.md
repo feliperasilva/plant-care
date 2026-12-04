@@ -73,8 +73,9 @@ Todo código do `backend/` deve seguir **Clean Code** e **SOLID** como padrão d
 - **Promises e Async/Await:** O `oxlint` impõe `typescript/no-floating-promises: "error"`. Toda Promise deve ser aguardada (`await`), retornada ou tratada explicitamente.
 - **Erros e integrações externas:**
   - Utilize as exceções HTTP padrão do NestJS (`BadRequestException`, `NotFoundException`, `ServiceUnavailableException`, etc.).
-  - Trate falhas de rede, timeouts e respostas inválidas de serviços externos de forma resiliente, sem expor detalhes internos ou stack traces na resposta HTTP.
-- **Configuração:** Nunca deixe chaves de API, segredos, `DATABASE_URL`, credenciais do Redis ou URLs de ambiente fixos no código; use variáveis de ambiente (`process.env` ou `@nestjs/config`).
+  - Trate falhas de rede, timeouts, limites de cota/rate-limit e respostas inválidas de serviços externos de forma resiliente, sem expor detalhes internos ou stack traces na resposta HTTP.
+  - Integrações externas previstas no [../SPEC.md](../SPEC.md): **Open-Meteo** (previsão do tempo) e **PlantNet API** (`https://my.plantnet.org/pricing`, para identificação de espécies via foto — mantendo `PLANTNET_API_KEY` exclusivamente no backend).
+- **Configuração:** Nunca deixe chaves de API (como `PLANTNET_API_KEY`), segredos, `DATABASE_URL`, credenciais do Redis ou URLs de ambiente fixos no código; use variáveis de ambiente (`process.env` ou `@nestjs/config`).
 - **Banco de Dados e Prisma ORM:**
   - Centralize a conexão em um módulo dedicado (`src/infrastructure/prisma/prisma.module.ts` e `src/infrastructure/prisma/prisma.service.ts`) usando `PrismaClient`.
   - Nunca altere `prisma/schema.prisma` nem execute migrations sem confirmação explícita do usuário (regra de [../GEMINI.md](../GEMINI.md)).

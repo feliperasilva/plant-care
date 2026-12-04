@@ -101,7 +101,7 @@ Users will be able to access their plant collection, register new plants, and id
 
 ### 3.10. Optional Improvements
 
-If time permits, the application may include plant search and filtering, care notes, additional weather information, and automatic local notifications for forecast rainfall.
+If time permits, the application may include plant search and filtering, care notes, additional weather information, automatic local notifications for forecast rainfall, and automatic plant species identification from photos via the PlantNet API.
 
 These improvements will only be implemented after the essential features are functional.
 
@@ -168,3 +168,15 @@ These improvements will only be implemented after the essential features are fun
 **Proposed implementation:** Open-Meteo API or another suitable weather provider.
 
 The application will handle network errors and unavailable forecast data gracefully. Weather functionality will not prevent users from managing plants or recording watering activities.
+
+### 4.7. External Plant Identification API
+
+**Capability:** Identify plant species from user-submitted photos over HTTPS using an external botanical identification service.
+
+**Why it is needed:** Beginners may not know the exact species of their plants when registering them.
+
+**How it contributes:** The backend will proxy photo identification requests to the external API (protecting the API key) and suggest matching species to pre-fill plant registration details.
+
+**Proposed implementation:** PlantNet API (https://my.plantnet.org/pricing).
+
+The application will handle network errors, rate/quota limits, and unavailable identification results gracefully without blocking manual plant registration.
