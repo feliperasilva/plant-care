@@ -14,6 +14,7 @@ WORKDIR /app
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 
+RUN DATABASE_URL="mysql://build:build@localhost:3306/plant_care" npx prisma generate
 RUN npm run build
 RUN npm prune --omit=dev
 
