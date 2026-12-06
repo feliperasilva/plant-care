@@ -1,0 +1,73 @@
+# === PESADOS, DEPENDÊNCIAS & BUILDS ===
+node_modules/
+dist/
+build/
+out/
+.cache/
+*.tsbuildinfo
+package-lock.json
+
+# === EXPO / REACT NATIVE (frontend) ===
+.expo/
+web-build/
+.kotlin/
+.metro-health-check*
+frontend/ios/
+frontend/android/
+frontend/expo.icon/
+
+# === ASSETS & BINÁRIOS ===
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.ico
+*.mp4
+*.webm
+*.mov
+*.ttf
+*.otf
+*.woff
+*.woff2
+*.pdf
+*.zip
+*.tar.gz
+
+# === LOGS, TESTES & DIAGNÓSTICOS ===
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+coverage/
+.nyc_output/
+.temp/
+.tmp/
+
+# === DADOS SENSÍVEIS & CHAVES ===
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+certs/
+
+# === IDE & SISTEMA OPERACIONAL ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# === DUMPS & BANCOS LOCAIS ===
+*.sql
+!backend/prisma/migrations/**/*.sql
+*.sqlite
+*.sqlite3
+*.db
