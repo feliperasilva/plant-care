@@ -11,6 +11,7 @@ export function setupSwagger(app: INestApplication): void {
     .setTitle('PlantCare API')
     .setDescription('Backend API for the PlantCare smart plant care assistant')
     .setVersion('1.0')
+    .addBearerAuth()
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
