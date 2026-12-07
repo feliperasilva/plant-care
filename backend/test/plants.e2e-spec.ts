@@ -21,6 +21,7 @@ describe('PlantsModule (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
 
@@ -35,12 +36,12 @@ describe('PlantsModule (e2e)', () => {
   });
 
   it('rejects unauthenticated access to /plants', async () => {
-    await request(app.getHttpServer()).get('/plants').expect(401);
+    await request(app.getHttpServer()).get('/api/plants').expect(401);
   });
 
   it('supports CRUD, validation, pagination, search, filters, and ownership isolation', async () => {
     const ownerRes = await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Plant Owner',
         email: ownerEmail,
@@ -50,7 +51,7 @@ describe('PlantsModule (e2e)', () => {
       .expect(201);
 
     const otherRes = await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Other User',
         email: otherEmail,
@@ -64,20 +65,20 @@ describe('PlantsModule (e2e)', () => {
 
     // Validation failures
     await request(app.getHttpServer())
-      .post('/plants')
+      .post('/api/plants')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ name: '', environment: 'INDOOR' })
       .expect(400);
 
     await request(app.getHttpServer())
-      .post('/plants')
+      .post('/api/plants')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ name: 'Samambaia', environment: 'INVALID_ENV' })
       .expect(400);
 
     // Create 3 plants for owner (ignoring any arbitrary ownerAccountId)
     const plant1Res = await request(app.getHttpServer())
-      .post('/plants')
+      .post('/api/plants')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
         ownerAccountId: '00000000-0000-0000-0000-000000000000',
@@ -92,20 +93,20 @@ describe('PlantsModule (e2e)', () => {
     const plant1Id = (plant1Res.body as { id: string }).id;
 
     await request(app.getHttpServer())
-      .post('/plants')
+      .post('/api/plants')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ name: 'Jiboia', environment: 'INDOOR' })
       .expect(201);
 
     await request(app.getHttpServer())
-      .post('/plants')
+      .post('/api/plants')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ name: 'Alecrim', environment: 'OUTDOOR' })
       .expect(201);
 
     // Pagination (page 1 & page 2)
     const page1Res = await request(app.getHttpServer())
-      .get('/plants?page=1&limit=2')
+      .get('/api/plants?page=1&limit=2')
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
@@ -117,7 +118,7 @@ describe('PlantsModule (e2e)', () => {
     );
 
     const page2Res = await request(app.getHttpServer())
-      .get('/plants?page=2&limit=2')
+      .get('/api/plants?page=2&limit=2')
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
@@ -125,7 +126,7 @@ describe('PlantsModule (e2e)', () => {
 
     // Search by name
     const searchRes = await request(app.getHttpServer())
-      .get('/plants?search=Costela')
+      .get('/api/plants?search=Costela')
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
@@ -135,7 +136,7 @@ describe('PlantsModule (e2e)', () => {
 
     // Health filters
     const needsCareRes = await request(app.getHttpServer())
-      .get('/plants?health=NEEDS_CARE')
+      .get('/api/plants?health=NEEDS_CARE')
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
@@ -143,24 +144,24 @@ describe('PlantsModule (e2e)', () => {
 
     // Ownership isolation: other user cannot view, edit, or delete
     await request(app.getHttpServer())
-      .get(`/plants/${plant1Id}`)
+      .get(`/api/plants/${plant1Id}`)
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(403);
 
     await request(app.getHttpServer())
-      .patch(`/plants/${plant1Id}`)
+      .patch(`/api/plants/${plant1Id}`)
       .set('Authorization', `Bearer ${otherToken}`)
       .send({ name: 'Hacked' })
       .expect(403);
 
     await request(app.getHttpServer())
-      .delete(`/plants/${plant1Id}`)
+      .delete(`/api/plants/${plant1Id}`)
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(403);
 
     // Owner edits plant and clears optional photoUrl, location, and notes
     const updateRes = await request(app.getHttpServer())
-      .patch(`/plants/${plant1Id}`)
+      .patch(`/api/plants/${plant1Id}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
         name: 'Costela-de-adão Grande',
@@ -184,12 +185,12 @@ describe('PlantsModule (e2e)', () => {
 
     // Owner deletes plant
     await request(app.getHttpServer())
-      .delete(`/plants/${plant1Id}`)
+      .delete(`/api/plants/${plant1Id}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(204);
 
     await request(app.getHttpServer())
-      .get(`/plants/${plant1Id}`)
+      .get(`/api/plants/${plant1Id}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(404);
   });

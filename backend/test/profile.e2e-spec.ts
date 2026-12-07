@@ -28,6 +28,7 @@ describe('ProfileModule (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
 
@@ -46,13 +47,13 @@ describe('ProfileModule (e2e)', () => {
   });
 
   it('rejects unauthenticated access to /profile', async () => {
-    await request(app.getHttpServer()).get('/profile').expect(401);
+    await request(app.getHttpServer()).get('/api/profile').expect(401);
   });
 
   it('reads/updates own profile, preferences, password, and blocks florist access', async () => {
     // Register second client to test email uniqueness conflict
     await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Other Client',
         email: secondClientEmail,
@@ -63,7 +64,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Register primary client
     const registerRes = await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Maria Silva',
         email: clientEmail,
@@ -76,7 +77,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Read own profile & default preferences
     const getRes = await request(app.getHttpServer())
-      .get('/profile')
+      .get('/api/profile')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
@@ -97,21 +98,21 @@ describe('ProfileModule (e2e)', () => {
 
     // Reject duplicate email
     await request(app.getHttpServer())
-      .patch('/profile')
+      .patch('/api/profile')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ email: secondClientEmail })
       .expect(409);
 
     // Reject invalid avatarUrl
     await request(app.getHttpServer())
-      .patch('/profile')
+      .patch('/api/profile')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ avatarUrl: 'ftp://invalid.example.com/pic.png' })
       .expect(400);
 
     // Update profile fields
     const patchRes = await request(app.getHttpServer())
-      .patch('/profile')
+      .patch('/api/profile')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         name: 'Maria Oliveira',
@@ -130,7 +131,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Update preferences
     const prefRes = await request(app.getHttpServer())
-      .patch('/profile/preferences')
+      .patch('/api/profile/preferences')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         notificationsEnabled: false,
@@ -149,7 +150,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Reject wrong current password
     await request(app.getHttpServer())
-      .patch('/profile/password')
+      .patch('/api/profile/password')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         currentPassword: 'WrongPassword1',
@@ -160,7 +161,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Change password validly
     await request(app.getHttpServer())
-      .patch('/profile/password')
+      .patch('/api/profile/password')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         currentPassword: 'Password123',
@@ -171,7 +172,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Login with new password
     const reloginRes = await request(app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/auth/login')
       .send({ email: updatedEmail, password: 'NewPassword123' })
       .expect(200);
 
@@ -191,7 +192,7 @@ describe('ProfileModule (e2e)', () => {
     });
 
     const floristLoginRes = await request(app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/auth/login')
       .send({ email: floristEmail, password: 'Florista123' })
       .expect(200);
 
@@ -199,19 +200,19 @@ describe('ProfileModule (e2e)', () => {
       .accessToken;
 
     await request(app.getHttpServer())
-      .get('/profile')
+      .get('/api/profile')
       .set('Authorization', `Bearer ${floristToken}`)
       .expect(403);
 
     await request(app.getHttpServer())
-      .patch('/profile')
+      .patch('/api/profile')
       .set('Authorization', `Bearer ${floristToken}`)
       .send({ name: 'Should Not Work' })
       .expect(403);
 
     // Test account deletion request & session revocation on client token:
     const delRes = await request(app.getHttpServer())
-      .post('/profile/deletion-request')
+      .post('/api/profile/deletion-request')
       .set('Authorization', `Bearer ${newAccessToken}`)
       .expect(200);
 
@@ -223,7 +224,7 @@ describe('ProfileModule (e2e)', () => {
 
     // Session was terminated on deletion request
     await request(app.getHttpServer())
-      .get('/profile')
+      .get('/api/profile')
       .set('Authorization', `Bearer ${newAccessToken}`)
       .expect(401);
   });

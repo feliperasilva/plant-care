@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
-const SWAGGER_PATH = 'docs';
+const SWAGGER_PATH = 'api/docs';
 
 /**
  * Configures OpenAPI/Swagger documentation at /docs.

@@ -51,6 +51,7 @@ describe('AuthModule (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
 
@@ -71,12 +72,12 @@ describe('AuthModule (e2e)', () => {
   });
 
   it('rejects unauthenticated access to private profile routes', async () => {
-    await request(app.getHttpServer()).get('/auth/me').expect(401);
+    await request(app.getHttpServer()).get('/api/auth/me').expect(401);
   });
 
   it('registers client, enforces roles, rotates refresh token, and invalidates session on logout', async () => {
     await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Maria',
         email: clientEmail,
@@ -86,7 +87,7 @@ describe('AuthModule (e2e)', () => {
       .expect(400);
 
     const registerRes = await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Maria Silva',
         email: clientEmail,
@@ -101,7 +102,7 @@ describe('AuthModule (e2e)', () => {
     };
 
     await request(app.getHttpServer())
-      .post('/auth/register/client')
+      .post('/api/auth/register/client')
       .send({
         name: 'Maria Silva',
         email: clientEmail,
@@ -111,7 +112,7 @@ describe('AuthModule (e2e)', () => {
       .expect(409);
 
     const profileRes = await request(app.getHttpServer())
-      .get('/auth/me')
+      .get('/api/auth/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
@@ -123,17 +124,17 @@ describe('AuthModule (e2e)', () => {
     );
 
     await request(app.getHttpServer())
-      .get('/auth/client/me')
+      .get('/api/auth/client/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
     await request(app.getHttpServer())
-      .get('/auth/florist/me')
+      .get('/api/auth/florist/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(403);
 
     const refreshRes = await request(app.getHttpServer())
-      .post('/auth/refresh')
+      .post('/api/auth/refresh')
       .send({ refreshToken })
       .expect(200);
 
@@ -143,25 +144,25 @@ describe('AuthModule (e2e)', () => {
     };
 
     await request(app.getHttpServer())
-      .post('/auth/refresh')
+      .post('/api/auth/refresh')
       .send({ refreshToken })
       .expect(401);
 
     await request(app.getHttpServer())
-      .post('/auth/logout')
+      .post('/api/auth/logout')
       .set('Authorization', `Bearer ${rotated.accessToken}`)
       .send({ refreshToken: rotated.refreshToken })
       .expect(200);
 
     await request(app.getHttpServer())
-      .get('/auth/me')
+      .get('/api/auth/me')
       .set('Authorization', `Bearer ${rotated.accessToken}`)
       .expect(401);
   });
 
   it('completes 2-step florist registration, verifies email via SMTP, and blocks client route', async () => {
     await request(app.getHttpServer())
-      .post('/auth/florists/step-1')
+      .post('/api/auth/florists/step-1')
       .send({
         name: 'Floricultura Inválida',
         cnpj: '11.222.333/0001-99',
@@ -177,7 +178,7 @@ describe('AuthModule (e2e)', () => {
       .expect(400);
 
     const step1Res = await request(app.getHttpServer())
-      .post('/auth/florists/step-1')
+      .post('/api/auth/florists/step-1')
       .send({
         name: 'Floricultura Verde Vida',
         cnpj: testCnpj,
@@ -196,7 +197,7 @@ describe('AuthModule (e2e)', () => {
     const floristId = (step1Res.body as { id: string }).id;
 
     await request(app.getHttpServer())
-      .put(`/auth/florists/${floristId}/step-1`)
+      .put(`/api/auth/florists/${floristId}/step-1`)
       .send({
         name: 'Floricultura Verde Vida Atualizada',
         cnpj: testCnpj,
@@ -212,7 +213,7 @@ describe('AuthModule (e2e)', () => {
       .expect(200);
 
     const step2Res = await request(app.getHttpServer())
-      .post(`/auth/florists/${floristId}/step-2`)
+      .post(`/api/auth/florists/${floristId}/step-2`)
       .send({
         ownerFullName: 'João Pereira',
         ownerPhone: '81988887777',
@@ -231,38 +232,38 @@ describe('AuthModule (e2e)', () => {
     );
 
     await request(app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/auth/login')
       .send({ email: floristEmail, password: 'Florista123' })
       .expect(403);
 
     const verificationToken = await fetchLatestMailpitToken(floristEmail);
 
     await request(app.getHttpServer())
-      .post('/auth/email/verify')
+      .post('/api/auth/email/verify')
       .send({ token: verificationToken })
       .expect(200);
 
     const loginRes = await request(app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/auth/login')
       .send({ email: floristEmail, password: 'Florista123' })
       .expect(200);
 
     const { accessToken } = loginRes.body as { accessToken: string };
 
     await request(app.getHttpServer())
-      .get('/auth/florist/me')
+      .get('/api/auth/florist/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
     await request(app.getHttpServer())
-      .get('/auth/client/me')
+      .get('/api/auth/client/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(403);
   });
 
   it('returns generic response for password reset requests without revealing account existence', async () => {
     const res = await request(app.getHttpServer())
-      .post('/auth/password/forgot')
+      .post('/api/auth/password/forgot')
       .send({ email: 'nonexistent.user@example.com' })
       .expect(200);
 

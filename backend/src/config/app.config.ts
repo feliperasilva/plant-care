@@ -3,6 +3,7 @@ export type NodeEnvironment = 'development' | 'test' | 'production';
 export interface AppConfig {
   nodeEnv: NodeEnvironment;
   port: number;
+  corsOrigins: string[] | boolean;
 }
 
 const DEFAULT_NODE_ENV: NodeEnvironment = 'development';
@@ -44,6 +45,18 @@ function parsePort(rawPort?: string): number {
   return parsedPort;
 }
 
+function parseCorsOrigins(rawCors?: string): string[] | boolean {
+  const trimmed = rawCors?.trim();
+  if (!trimmed || trimmed === '*') {
+    return true;
+  }
+
+  return trimmed
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
 /**
  * Loads and validates core application environment configuration.
  */
@@ -51,5 +64,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     nodeEnv: parseNodeEnvironment(env.NODE_ENV),
     port: parsePort(env.PORT),
+    corsOrigins: parseCorsOrigins(env.CORS_ORIGIN),
   };
 }

@@ -7,18 +7,21 @@ describe('loadAppConfig', () => {
     expect(config).toEqual({
       nodeEnv: 'development',
       port: 3000,
+      corsOrigins: true,
     });
   });
 
-  it('parses valid NODE_ENV and PORT values', () => {
+  it('parses valid NODE_ENV, PORT, and CORS_ORIGIN values', () => {
     const config = loadAppConfig({
       NODE_ENV: 'production',
       PORT: '8080',
+      CORS_ORIGIN: 'https://plantcare.app, http://localhost:8081',
     });
 
     expect(config).toEqual({
       nodeEnv: 'production',
       port: 8080,
+      corsOrigins: ['https://plantcare.app', 'http://localhost:8081'],
     });
   });
 
