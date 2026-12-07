@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum AccountRole {
+  CLIENT
+  FLORIST
+}
+
+enum AccountStatus {
+  PENDING_EMAIL_VERIFICATION
+  ACTIVE
+  BLOCKED
+}
+
+enum TemperatureUnit {
+  CELSIUS
+  FAHRENHEIT
+}
+
+enum PlantEnvironment {
+  INDOOR
+  OUTDOOR
+  BOTH
+}
+
+model Account {
+  id                      String                   @id @default(uuid()) @db.Char(36)
+  email                   String                   @unique @db.VarChar(255)
+  passwordHash            String                   @map("password_hash") @db.VarChar(255)
+  role                    AccountRole
+  status                  AccountStatus            @default(ACTIVE)
+  emailVerifiedAt         DateTime?                @map("email_verified_at")
+  deletionRequestedAt     DateTime?                @map("deletion_requested_at")
+  createdAt               DateTime                 @default(now()) @map("created_at")
+  updatedAt               DateTime                 @updatedAt @map("updated_at")
+  clientProfile           ClientProfile?
+  clientPreferences       ClientPreferences?
+  florist                 Florist?
+  plants                  Plant[]
+  sessions                AuthSession[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+
+  @@map("accounts")
+}
+
+model ClientProfile {
+  id        String   @id @default(uuid()) @db.Char(36)
+  accountId String   @unique @map("account_id") @db.Char(36)
+  name      String   @db.VarChar(120)
+  avatarUrl String?  @map("avatar_url") @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("client_profiles")
+}
+
+model ClientPreferences {
+  id                   String          @id @default(uuid()) @db.Char(36)
+  accountId            String          @unique @map("account_id") @db.Char(36)
+  notificationsEnabled Boolean         @default(true) @map("notifications_enabled")
+  locationEnabled      Boolean         @default(false) @map("location_enabled")
+  temperatureUnit      TemperatureUnit @default(CELSIUS) @map("temperature_unit")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+  account              Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("client_preferences")
+}
+
+model Plant {
+  id             String           @id @default(uuid()) @db.Char(36)
+  ownerAccountId String           @map("owner_account_id") @db.Char(36)
+  name           String           @db.VarChar(120)
+  species        String?          @db.VarChar(150)
+  photoUrl       String?          @map("photo_url") @db.VarChar(500)
+  location       String?          @db.VarChar(120)
+  environment    PlantEnvironment
+  notes          String?          @db.Text
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  ownerAccount   Account          @relation(fields: [ownerAccountId], references: [id], onDelete: Cascade)
+
+  @@index([ownerAccountId])
+  @@map("plants")
+}
+
+model Florist {
+  id               String   @id @default(uuid()) @db.Char(36)
+  ownerAccountId   String?  @unique @map("owner_account_id") @db.Char(36)
+  name             String   @db.VarChar(150)
+  cnpj             String   @unique @db.VarChar(14)
+  commercialPhone  String   @map("commercial_phone") @db.VarChar(20)
+  commercialEmail  String   @map("commercial_email") @db.VarChar(255)
+  zipCode          String   @map("zip_code") @db.VarChar(8)
+  state            String   @db.VarChar(60)
+  city             String   @db.VarChar(120)
+  neighborhood     String   @db.VarChar(120)
+  street           String   @db.VarChar(180)
+  number           String   @db.VarChar(30)
+  complement       String?  @db.VarChar(120)
+  ownerFullName    String?  @map("owner_full_name") @db.VarChar(150)
+  ownerPhone       String?  @map("owner_phone") @db.VarChar(20)
+  registrationStep Int      @default(1) @map("registration_step")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  ownerAccount     Account? @relation(fields: [ownerAccountId], references: [id], onDelete: SetNull)
+
+  @@map("florists")
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Char(36)
+  accountId        String    @map("account_id") @db.Char(36)
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.Char(64)
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  account          Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("auth_sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  accountId String    @map("account_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  accountId String    @map("account_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("email_verification_tokens")
+}
