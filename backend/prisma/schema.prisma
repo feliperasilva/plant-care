@@ -108,6 +108,7 @@ model Plant {
   ownerAccount   Account          @relation(fields: [ownerAccountId], references: [id], onDelete: Cascade)
   careLogs       CareLog[]
   careSchedules  CareSchedule[]
+  evolutionEntries EvolutionEntry[]
 
   @@index([ownerAccountId])
   @@map("plants")
@@ -144,6 +145,20 @@ model CareSchedule {
 
   @@index([plantId, status, scheduledAt])
   @@map("care_schedules")
+}
+
+model EvolutionEntry {
+  id          String   @id @default(uuid()) @db.Char(36)
+  plantId     String   @map("plant_id") @db.Char(36)
+  description String   @db.Text
+  entryDate   DateTime @map("entry_date")
+  photoUrl    String?  @map("photo_url") @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  plant       Plant    @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, entryDate])
+  @@map("evolution_entries")
 }
 
 model Florist {
