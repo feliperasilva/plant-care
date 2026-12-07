@@ -127,6 +127,12 @@ export class AuthService {
         },
       });
 
+      await tx.clientPreferences.create({
+        data: {
+          accountId: createdAccount.id,
+        },
+      });
+
       return createdAccount;
     });
 

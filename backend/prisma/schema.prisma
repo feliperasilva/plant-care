@@ -17,6 +17,11 @@ enum AccountStatus {
   BLOCKED
 }
 
+enum TemperatureUnit {
+  CELSIUS
+  FAHRENHEIT
+}
+
 model Account {
   id                      String                   @id @default(uuid()) @db.Char(36)
   email                   String                   @unique @db.VarChar(255)
@@ -24,9 +29,11 @@ model Account {
   role                    AccountRole
   status                  AccountStatus            @default(ACTIVE)
   emailVerifiedAt         DateTime?                @map("email_verified_at")
+  deletionRequestedAt     DateTime?                @map("deletion_requested_at")
   createdAt               DateTime                 @default(now()) @map("created_at")
   updatedAt               DateTime                 @updatedAt @map("updated_at")
   clientProfile           ClientProfile?
+  clientPreferences       ClientPreferences?
   florist                 Florist?
   sessions                AuthSession[]
   passwordResetTokens     PasswordResetToken[]
@@ -45,6 +52,19 @@ model ClientProfile {
   account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@map("client_profiles")
+}
+
+model ClientPreferences {
+  id                   String          @id @default(uuid()) @db.Char(36)
+  accountId            String          @unique @map("account_id") @db.Char(36)
+  notificationsEnabled Boolean         @default(true) @map("notifications_enabled")
+  locationEnabled      Boolean         @default(false) @map("location_enabled")
+  temperatureUnit      TemperatureUnit @default(CELSIUS) @map("temperature_unit")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+  account              Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("client_preferences")
 }
 
 model Florist {
