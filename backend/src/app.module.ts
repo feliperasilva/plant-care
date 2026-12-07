@@ -7,6 +7,7 @@ import { RedisModule } from './infrastructure/redis/redis.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CareModule } from './modules/care/care.module';
+import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { EvolutionModule } from './modules/evolution/evolution.module';
 import { HealthModule } from './modules/health/health.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
@@ -26,6 +27,7 @@ import { ProfileModule } from './modules/profile/profile.module';
     PlantsModule,
     CareModule,
     EvolutionModule,
+    DiscoveryModule,
   ],
   controllers: [AppController],
   providers: [AppService],
