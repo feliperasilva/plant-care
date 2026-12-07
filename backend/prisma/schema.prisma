@@ -178,6 +178,7 @@ model Florist {
   ownerFullName    String?  @map("owner_full_name") @db.VarChar(150)
   ownerPhone       String?  @map("owner_phone") @db.VarChar(20)
   registrationStep Int      @default(1) @map("registration_step")
+  draftTokenHash   String?  @map("draft_token_hash") @db.Char(64)
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
   ownerAccount     Account? @relation(fields: [ownerAccountId], references: [id], onDelete: SetNull)

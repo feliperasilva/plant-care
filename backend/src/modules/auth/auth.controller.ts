@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -11,7 +12,13 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiHeader,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AccountRole } from '@prisma/client';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedUser } from './contracts/auth-user.interface';
@@ -80,16 +87,38 @@ export class AuthController {
     return this.authService.createFloristStep1(body);
   }
 
+  @Get('florists/:floristId')
+  @ApiOperation({
+    summary: 'Retrieve incomplete florist registration step 1 draft',
+  })
+  @ApiHeader({
+    name: 'X-Florist-Draft-Token',
+    required: true,
+    description: 'Draft token returned by POST /api/auth/florists/step-1',
+  })
+  getFloristRegistration(
+    @Param('floristId', ParseUUIDPipe) floristId: string,
+    @Headers('x-florist-draft-token') draftToken?: string,
+  ) {
+    return this.authService.getFloristRegistration(floristId, draftToken);
+  }
+
   @Put('florists/:floristId/step-1')
   @ApiOperation({
     summary: 'Update florist registration step 1 draft before step 2',
   })
+  @ApiHeader({
+    name: 'X-Florist-Draft-Token',
+    required: true,
+    description: 'Draft token returned by POST /api/auth/florists/step-1',
+  })
   @ApiBody({ type: FloristStep1SwaggerDto })
   updateFloristStep1(
     @Param('floristId', ParseUUIDPipe) floristId: string,
+    @Headers('x-florist-draft-token') draftToken: string | undefined,
     @Body(new ZodValidationPipe(floristStep1Schema)) body: FloristStep1Input,
   ) {
-    return this.authService.updateFloristStep1(floristId, body);
+    return this.authService.updateFloristStep1(floristId, draftToken, body);
   }
 
   @Post('florists/:floristId/step-2')
@@ -97,12 +126,18 @@ export class AuthController {
     summary:
       'Florist registration step 2: responsible person and access credentials',
   })
+  @ApiHeader({
+    name: 'X-Florist-Draft-Token',
+    required: true,
+    description: 'Draft token returned by POST /api/auth/florists/step-1',
+  })
   @ApiBody({ type: FloristStep2SwaggerDto })
   completeFloristStep2(
     @Param('floristId', ParseUUIDPipe) floristId: string,
+    @Headers('x-florist-draft-token') draftToken: string | undefined,
     @Body(new ZodValidationPipe(floristStep2Schema)) body: FloristStep2Input,
   ) {
-    return this.authService.completeFloristStep2(floristId, body);
+    return this.authService.completeFloristStep2(floristId, draftToken, body);
   }
 
   @Post('email/verify')

@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AccountRole, AccountStatus } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   CACHE_PORT,
   type CachePort,
@@ -148,6 +148,9 @@ export class AuthService {
       throw new ConflictException('CNPJ is already registered');
     }
 
+    const draftToken = generateOpaqueToken();
+    const draftTokenHash = hashToken(draftToken);
+
     const florist = await this.prisma.florist.create({
       data: {
         name: input.name,
@@ -162,6 +165,7 @@ export class AuthService {
         number: input.number,
         complement: input.complement,
         registrationStep: 1,
+        draftTokenHash,
       },
       select: {
         id: true,
@@ -172,16 +176,73 @@ export class AuthService {
       },
     });
 
-    return florist;
+    return {
+      ...florist,
+      registrationStatus: 'INCOMPLETE' as const,
+      nextStep: 'STEP_2_RESPONSIBLE' as const,
+      draftToken,
+    };
   }
 
-  async updateFloristStep1(floristId: string, input: FloristStep1Input) {
+  async getFloristRegistration(floristId: string, draftToken?: string) {
+    const florist = await this.prisma.florist.findUnique({
+      where: { id: floristId },
+      select: {
+        id: true,
+        name: true,
+        cnpj: true,
+        commercialPhone: true,
+        commercialEmail: true,
+        zipCode: true,
+        state: true,
+        city: true,
+        neighborhood: true,
+        street: true,
+        number: true,
+        complement: true,
+        registrationStep: true,
+        ownerAccountId: true,
+        draftTokenHash: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!florist) {
+      throw new NotFoundException('Florist registration draft not found');
+    }
+
+    if (florist.ownerAccountId || florist.registrationStep >= 2) {
+      throw new ConflictException('Florist registration is already completed');
+    }
+
+    this.assertValidDraftToken(florist.draftTokenHash, draftToken);
+
+    const {
+      draftTokenHash: _hash,
+      ownerAccountId: _owner,
+      ...safeData
+    } = florist;
+
+    return {
+      ...safeData,
+      registrationStatus: 'INCOMPLETE' as const,
+      nextStep: 'STEP_2_RESPONSIBLE' as const,
+    };
+  }
+
+  async updateFloristStep1(
+    floristId: string,
+    draftToken: string | undefined,
+    input: FloristStep1Input,
+  ) {
     const florist = await this.prisma.florist.findUnique({
       where: { id: floristId },
       select: {
         id: true,
         ownerAccountId: true,
         registrationStep: true,
+        draftTokenHash: true,
         cnpj: true,
       },
     });
@@ -193,6 +254,8 @@ export class AuthService {
       throw new ConflictException('Florist registration is already completed');
     }
 
+    this.assertValidDraftToken(florist.draftTokenHash, draftToken);
+
     if (input.cnpj !== florist.cnpj) {
       const cnpjInUse = await this.prisma.florist.findUnique({
         where: { cnpj: input.cnpj },
@@ -203,7 +266,7 @@ export class AuthService {
       }
     }
 
-    return this.prisma.florist.update({
+    const updated = await this.prisma.florist.update({
       where: { id: floristId },
       data: {
         name: input.name,
@@ -226,12 +289,27 @@ export class AuthService {
         updatedAt: true,
       },
     });
+
+    return {
+      ...updated,
+      registrationStatus: 'INCOMPLETE' as const,
+      nextStep: 'STEP_2_RESPONSIBLE' as const,
+    };
   }
 
-  async completeFloristStep2(floristId: string, input: FloristStep2Input) {
+  async completeFloristStep2(
+    floristId: string,
+    draftToken: string | undefined,
+    input: FloristStep2Input,
+  ) {
     const florist = await this.prisma.florist.findUnique({
       where: { id: floristId },
-      select: { id: true, ownerAccountId: true, registrationStep: true },
+      select: {
+        id: true,
+        ownerAccountId: true,
+        registrationStep: true,
+        draftTokenHash: true,
+      },
     });
     if (!florist) {
       throw new NotFoundException('Florist registration draft not found');
@@ -240,6 +318,8 @@ export class AuthService {
     if (florist.ownerAccountId || florist.registrationStep >= 2) {
       throw new ConflictException('Florist registration is already completed');
     }
+
+    this.assertValidDraftToken(florist.draftTokenHash, draftToken);
 
     const existingEmail = await this.prisma.account.findUnique({
       where: { email: input.email },
@@ -275,6 +355,7 @@ export class AuthService {
           ownerFullName: input.ownerFullName,
           ownerPhone: input.ownerPhone,
           registrationStep: 2,
+          draftTokenHash: null,
         },
       });
 
@@ -301,6 +382,9 @@ export class AuthService {
       floristId,
       accountId: account.id,
       status: account.status,
+      registrationStep: 2,
+      registrationStatus: 'COMPLETED' as const,
+      nextStep: 'EMAIL_VERIFICATION' as const,
       requiresEmailVerification: true,
     };
   }
@@ -703,6 +787,25 @@ export class AuthService {
       this.logger.warn(
         `Failed to dispatch florist verification email: ${(error as Error).message}`,
       );
+    }
+  }
+
+  private assertValidDraftToken(
+    storedHash: string | null,
+    rawToken?: string,
+  ): void {
+    const normalized = rawToken?.trim();
+    if (!storedHash || !normalized) {
+      throw new UnauthorizedException('Missing or invalid florist draft token');
+    }
+
+    const incomingBuffer = Buffer.from(hashToken(normalized), 'hex');
+    const storedBuffer = Buffer.from(storedHash, 'hex');
+    if (
+      incomingBuffer.length !== storedBuffer.length ||
+      !timingSafeEqual(incomingBuffer, storedBuffer)
+    ) {
+      throw new UnauthorizedException('Missing or invalid florist draft token');
     }
   }
 }
