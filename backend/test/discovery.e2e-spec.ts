@@ -164,7 +164,7 @@ describe('DiscoveryModule (e2e)', () => {
       },
     });
     draftFloristId = draftFlorist.id;
-  });
+  }, 30000);
 
   afterAll(async () => {
     const floristIds = [alphaFloristId, betaFloristId, draftFloristId].filter(

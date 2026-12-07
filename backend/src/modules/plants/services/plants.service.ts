@@ -114,6 +114,12 @@ export class PlantsService {
     return this.toPlantResponse(plant, healthMap[plant.id] ?? 'HEALTHY');
   }
 
+  async countByOwner(ownerAccountId: string): Promise<number> {
+    return this.prisma.plant.count({
+      where: { ownerAccountId },
+    });
+  }
+
   async update(
     ownerAccountId: string,
     plantId: string,
