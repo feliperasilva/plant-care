@@ -6,6 +6,7 @@ import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { PlantsModule } from './modules/plants/plants.module';
 import { ProfileModule } from './modules/profile/profile.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { ProfileModule } from './modules/profile/profile.module';
     HealthModule,
     AuthModule,
     ProfileModule,
+    PlantsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

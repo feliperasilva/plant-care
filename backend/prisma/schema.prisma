@@ -22,6 +22,12 @@ enum TemperatureUnit {
   FAHRENHEIT
 }
 
+enum PlantEnvironment {
+  INDOOR
+  OUTDOOR
+  BOTH
+}
+
 model Account {
   id                      String                   @id @default(uuid()) @db.Char(36)
   email                   String                   @unique @db.VarChar(255)
@@ -35,6 +41,7 @@ model Account {
   clientProfile           ClientProfile?
   clientPreferences       ClientPreferences?
   florist                 Florist?
+  plants                  Plant[]
   sessions                AuthSession[]
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
@@ -65,6 +72,23 @@ model ClientPreferences {
   account              Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@map("client_preferences")
+}
+
+model Plant {
+  id             String           @id @default(uuid()) @db.Char(36)
+  ownerAccountId String           @map("owner_account_id") @db.Char(36)
+  name           String           @db.VarChar(120)
+  species        String?          @db.VarChar(150)
+  photoUrl       String?          @map("photo_url") @db.VarChar(500)
+  location       String?          @db.VarChar(120)
+  environment    PlantEnvironment
+  notes          String?          @db.Text
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  ownerAccount   Account          @relation(fields: [ownerAccountId], references: [id], onDelete: Cascade)
+
+  @@index([ownerAccountId])
+  @@map("plants")
 }
 
 model Florist {
