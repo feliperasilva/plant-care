@@ -28,6 +28,26 @@ enum PlantEnvironment {
   BOTH
 }
 
+enum CareType {
+  WATERING
+  FERTILIZING
+  PRUNING
+  OTHER
+}
+
+enum RecurrenceType {
+  NONE
+  DAILY
+  WEEKLY
+  CUSTOM_DAYS
+}
+
+enum CareScheduleStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
 model Account {
   id                      String                   @id @default(uuid()) @db.Char(36)
   email                   String                   @unique @db.VarChar(255)
@@ -86,9 +106,44 @@ model Plant {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
   ownerAccount   Account          @relation(fields: [ownerAccountId], references: [id], onDelete: Cascade)
+  careLogs       CareLog[]
+  careSchedules  CareSchedule[]
 
   @@index([ownerAccountId])
   @@map("plants")
+}
+
+model CareLog {
+  id          String   @id @default(uuid()) @db.Char(36)
+  plantId     String   @map("plant_id") @db.Char(36)
+  type        CareType
+  performedAt DateTime @map("performed_at")
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  plant       Plant    @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, performedAt])
+  @@map("care_logs")
+}
+
+model CareSchedule {
+  id                      String             @id @default(uuid()) @db.Char(36)
+  plantId                 String             @map("plant_id") @db.Char(36)
+  type                    CareType
+  scheduledAt             DateTime           @map("scheduled_at")
+  recurrenceType          RecurrenceType     @default(NONE) @map("recurrence_type")
+  recurrenceIntervalDays  Int?               @map("recurrence_interval_days")
+  status                  CareScheduleStatus @default(PENDING)
+  notes                   String?            @db.Text
+  completedAt             DateTime?          @map("completed_at")
+  cancelledAt             DateTime?          @map("cancelled_at")
+  generatedNextScheduleId String?            @unique @map("generated_next_schedule_id") @db.Char(36)
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
+  plant                   Plant              @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, status, scheduledAt])
+  @@map("care_schedules")
 }
 
 model Florist {

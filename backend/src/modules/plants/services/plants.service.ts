@@ -264,7 +264,7 @@ export class PlantsService {
     return `${PLANT_CACHE_LIST_PREFIX}${ownerAccountId}:v${version}:p${query.page}:l${query.limit}:s${normalizedSearch}:h${query.health}`;
   }
 
-  private async invalidateOwnerCache(ownerAccountId: string): Promise<void> {
+  async invalidateOwnerCache(ownerAccountId: string): Promise<void> {
     const versionKey = `${PLANT_CACHE_VERSION_PREFIX}${ownerAccountId}`;
     const currentVersion = (await this.cache.get<number>(versionKey)) ?? 1;
     await this.cache.set(
