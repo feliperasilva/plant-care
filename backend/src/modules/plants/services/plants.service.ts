@@ -1,10 +1,18 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Plant, PlantEnvironment, Prisma } from '@prisma/client';
 import {
   CACHE_PORT,
   type CachePort,
 } from '../../../common/contracts/cache.port';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import type { UploadedImageFile } from '../../../infrastructure/storage/image-upload.validator';
 import { assertResourceOwnership } from '../../auth/guards/roles.guard';
 import {
   PLANT_HEALTH_EVALUATOR_PORT,
@@ -12,7 +20,13 @@ import {
   PlantHealthStatus,
 } from '../contracts/plant-health-evaluator.port';
 import {
+  PLANT_IDENTIFIER_PORT,
+  type PlantIdentificationResult,
+  type PlantIdentifierPort,
+} from '../contracts/plant-identifier.port';
+import {
   CreatePlantInput,
+  IdentifyPlantInput,
   ListPlantsQuery,
   UpdatePlantInput,
 } from '../validators/plants.schemas';
@@ -56,6 +70,9 @@ export class PlantsService {
     @Inject(CACHE_PORT) private readonly cache: CachePort,
     @Inject(PLANT_HEALTH_EVALUATOR_PORT)
     private readonly healthEvaluator: PlantHealthEvaluatorPort,
+    @Optional()
+    @Inject(PLANT_IDENTIFIER_PORT)
+    private readonly plantIdentifier?: PlantIdentifierPort,
   ) {}
 
   async create(
@@ -118,6 +135,36 @@ export class PlantsService {
     return this.prisma.plant.count({
       where: { ownerAccountId },
     });
+  }
+
+  async identifyPlantFromImage(
+    file?: UploadedImageFile,
+    input?: IdentifyPlantInput,
+  ): Promise<PlantIdentificationResult> {
+    if (!file) {
+      throw new BadRequestException('Plant photo file is required');
+    }
+    if (!this.plantIdentifier) {
+      throw new ServiceUnavailableException(
+        'Plant identification service is not configured',
+      );
+    }
+
+    return this.plantIdentifier.identify({
+      image: file,
+      organ: input?.organ ?? 'auto',
+      lang: input?.lang,
+    });
+  }
+
+  async identifyOwnedPlantFromImage(
+    ownerAccountId: string,
+    plantId: string,
+    file?: UploadedImageFile,
+    input?: IdentifyPlantInput,
+  ): Promise<PlantIdentificationResult> {
+    await this.findOwnedPlantOrThrow(ownerAccountId, plantId);
+    return this.identifyPlantFromImage(file, input);
   }
 
   async update(
