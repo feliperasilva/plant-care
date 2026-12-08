@@ -1,28 +1,29 @@
 # PlantCare — Backend
 
-API backend do aplicativo **PlantCare**, construída com **NestJS** e **TypeScript**, utilizando **MySQL**, **Prisma ORM**, **Redis** e **Docker**.
+API REST do aplicativo **PlantCare**, construída com **NestJS v12** e **TypeScript**, utilizando **MySQL**, **Prisma ORM**, **Redis**, **Docker** e observabilidade com **Prometheus + Grafana**.
 
 ---
 
 ## Stack Tecnológica
 
-- **Runtime:** Node.js (v20.19+ / v22.12+ / v24)
+- **Runtime:** Node.js (v24+ recomendado para suporte nativo a `require(esm)` no Jest)
 - **Framework:** [NestJS v12](https://nestjs.com/) (`@nestjs/platform-express`)
 - **Linguagem:** TypeScript (`strict: true`)
-- **Banco de Dados:** MySQL *(configurado)*
-- **ORM:** Prisma ORM *(configurado)*
-- **Cache / Mensageria:** Redis *(configurado)*
-- **Containerização:** Docker & Docker Compose *(configurado)*
-- **Integrações Externas Planejadas:** Open-Meteo (clima) e [PlantNet API](https://my.plantnet.org/pricing) (identificação de espécies)
-- **Lint e Formatação:** Oxlint (`--type-aware`) e Prettier
-- **Testes:** Jest e Supertest
+- **Banco de Dados & ORM:** MySQL 8.4 + Prisma ORM (`prisma/schema.prisma`)
+- **Cache:** Redis 7 (`CachePort` / `RedisCacheService`)
+- **Validação & Contratos:** Zod (`ZodValidationPipe`) + OpenAPI/Swagger (`/api/docs`)
+- **Integrações Externas:**
+  - **Pl@ntNet API v2** — identificação de plantas por foto (`PLANTNET_API_KEY`)
+  - **Open-Meteo** — previsão meteorológica e geocoding (sem necessidade de API key)
+- **Observabilidade:** `/api/health`, `/api/metrics` (Prometheus) e Grafana
+- **Qualidade & Testes:** Oxlint (`--type-aware`), Prettier, Jest 30 e Supertest
 
 ---
 
 ## Pré-requisitos
 
-- **Node.js** (versão 20.19+, 22.12+ ou 24+) e **npm**
-- **Docker** e **Docker Compose** (recomendado para subir **MySQL** e **Redis** localmente) ou instâncias locais desses serviços
+- **Node.js** `>= 24.9` e **npm**
+- **Docker** e **Docker Compose**
 
 ---
 
@@ -34,21 +35,26 @@ API backend do aplicativo **PlantCare**, construída com **NestJS** e **TypeScri
 npm install
 ```
 
-2. Copie `.env.example` para `.env` na raiz de `backend/` e ajuste as variáveis conforme necessário:
+2. Copie `.env.example` para `.env` e ajuste as variáveis conforme necessário (por exemplo `PLANTNET_API_KEY` para identificação por foto):
 
 ```bash
 cp .env.example .env
 ```
 
-3. Suba os containers de banco e cache (MySQL e Redis) via Docker Compose:
+3. Suba os containers de infraestrutura via Docker Compose:
 
 ```bash
 docker compose up -d
 ```
 
-*(Opcional: para subir também o container da API, use `docker compose --profile app up -d --build`.)*
+Serviços disponíveis localmente:
+- **MySQL:** `localhost:13306`
+- **Redis:** `localhost:6379`
+- **Mailpit (SMTP / Web UI):** `localhost:1025` / `http://localhost:8025`
+- **Prometheus:** `http://localhost:9090`
+- **Grafana:** `http://localhost:3001`
 
-4. *(Quando o Prisma estiver configurado)* Gere o client e execute as migrations:
+4. Gere o Prisma Client e aplique as migrations:
 
 ```bash
 npx prisma generate
@@ -60,85 +66,76 @@ npx prisma migrate dev
 ## Executando o Projeto
 
 ```bash
-# Desenvolvimento
-npm run start
-
-# Desenvolvimento com watch mode
+# Desenvolvimento (watch mode)
 npm run start:dev
-
-# Modo debug com watch mode
-npm run start:debug
 
 # Produção (após npm run build)
 npm run build
 npm run start:prod
 ```
 
-Por padrão, o servidor escuta na porta definida em `PORT` (ou `3000`).
+- **Base URL da API:** `http://localhost:3000/api`
+- **Swagger UI:** `http://localhost:3000/api/docs`
+
+---
+
+## Módulos e Endpoints Principais
+
+| Módulo | Rota Base | Responsabilidade |
+| :--- | :--- | :--- |
+| `auth` | `/api/auth` | Registro/login de clientes, JWT + refresh token, recuperação de senha, verificação de e-mail e cadastro de floricultura em 2 etapas (`X-Florist-Draft-Token`) |
+| `profile` | `/api/profile` | Perfil do cliente, preferências (`locationEnabled`, `notificationsEnabled`, `temperatureUnit`) e solicitação de exclusão de conta |
+| `plants` | `/api/plants` | CRUD de plantas do cliente, status de saúde e identificação por imagem via **Pl@ntNet** (`POST /identify`, `POST /:id/identify`) |
+| `care` | `/api/plants/:plantId/...`, `/api/care/...` | Histórico de cuidados realizados (`CareLog`), agendamentos recorrentes (`CareSchedule`) e tarefas de hoje + atrasadas |
+| `evolution` | `/api/plants/:plantId/evolution-entries`, `/api/evolution-entries` | Diário cronológico de evolução com upload/remoção de foto (`JPG`, `PNG`, `WEBP` até 10 MB) |
+| `discovery` | `/api/florists` | Descoberta pública paginada e alfabética, busca por nome, perfil público (WhatsApp + endereço para mapa), catálogo e seguir/deixar de seguir |
+| `home` | `/api/home` | Agregador da tela inicial do cliente (saudação, resumo do jardim, tarefas de hoje/atrasadas, floriculturas, clima e recomendação pendente) |
+| `weather` | `/api/weather` | Clima atual, previsão multi-dia e alerta de chuva via **Open-Meteo** |
+| `health` | `/api/health` | Status da aplicação, MySQL e Redis |
+| `metrics` | `/api/metrics` | Métricas HTTP e de runtime no formato Prometheus |
 
 ---
 
 ## Qualidade de Código e Testes
 
-O backend segue **Clean Code** e os princípios **SOLID** como padrões de engenharia e manutenibilidade (detalhados em [./AGENTS.md](./AGENTS.md)), apoiados pelas ferramentas abaixo:
-
 ```bash
-# Lint (oxlint com checagem de tipos)
-npm run lint
-
-# Formatação automática (Prettier)
-npm run format
-
-# Build de produção
-npm run build
-
-# Testes unitários
-npm test
-
-# Testes end-to-end (e2e)
-npm run test:e2e
-
-# Cobertura de testes
-npm run test:cov
+npm run format      # Formatação com Prettier
+npm run lint        # Oxlint com checagem de tipos
+npm run build       # Compilação TypeScript (nest build)
+npm test            # Testes unitários (*.spec.ts)
+npm run test:e2e    # Testes end-to-end (requer MySQL e Redis ativos)
+npm run test:cov    # Cobertura de testes
 ```
 
 ---
 
-## Estrutura Atual
+## Estrutura de Pastas
 
 ```text
 backend/
+├── docs/
+│   └── ARCHITECTURE.md       # Decisões técnicas, contratos, cache, timezone e integrações
+├── monitoring/               # Configurações Prometheus e Grafana
+├── prisma/
+│   ├── migrations/           # Histórico de migrations MySQL
+│   └── schema.prisma
 ├── src/
-│   ├── common/
-│   │   ├── contracts/
-│   │   └── filters/
-│   ├── config/
-│   ├── infrastructure/
-│   │   ├── prisma/
-│   │   └── redis/
-│   ├── modules/
-│   │   └── health/
-│   ├── app.controller.ts
-│   ├── app.controller.spec.ts
-│   ├── app.module.ts
-│   ├── app.service.ts
-│   └── main.ts
-├── test/
-│   ├── app.e2e-spec.ts
-│   └── jest-e2e.json
-├── .dockerignore
+│   ├── common/               # Contratos (ports), filtros globais e pipes Zod
+│   ├── config/               # Leitura tipada de variáveis de ambiente
+│   ├── infrastructure/       # Adaptadores Prisma, Redis, SMTP (Mail) e Storage local
+│   └── modules/              # auth, profile, plants, care, evolution, discovery, home, weather, health, metrics
+├── test/                     # Suítes end-to-end (*.e2e-spec.ts)
 ├── .env.example
 ├── AGENTS.md
-├── Dockerfile
 ├── docker-compose.yml
-├── package.json
-└── tsconfig.json
+└── README.md
 ```
 
 ---
 
 ## Documentação Relacionada
 
-- Especificação do projeto: [../SPEC.md](../SPEC.md)
-- Regras globais do repositório: [../GEMINI.md](../GEMINI.md)
-- Instruções do agente para o backend: [./AGENTS.md](./AGENTS.md)
+- **Arquitetura e Decisões Técnicas:** [./docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **Especificação do Produto:** [../SPEC.md](../SPEC.md)
+- **Regras do Backend (Agente):** [./AGENTS.md](./AGENTS.md)
+- **Regras Globais:** [../GEMINI.md](../GEMINI.md)
