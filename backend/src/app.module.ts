@@ -14,6 +14,7 @@ import { HomeModule } from './modules/home/home.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
 import { PlantsModule } from './modules/plants/plants.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { WeatherModule } from './modules/weather/weather.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ProfileModule } from './modules/profile/profile.module';
     EvolutionModule,
     DiscoveryModule,
     HomeModule,
+    WeatherModule,
   ],
   controllers: [AppController],
   providers: [AppService],
