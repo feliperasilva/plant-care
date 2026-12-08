@@ -29,6 +29,7 @@
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
+    "google-auth-library": "^11.4.0",
     "ioredis": "^6.1.1",
     "nodemailer": "^10.6.4",
     "prom-client": "^15.1.3",

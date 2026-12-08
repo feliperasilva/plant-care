@@ -6,6 +6,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
+import { CACHE_PORT, type CachePort } from '../src/common/contracts/cache.port';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import { PASSWORD_HASHER_PORT } from '../src/modules/auth/contracts/password-hasher.port';
 import type { PasswordHasherPort } from '../src/modules/auth/contracts/password-hasher.port';
@@ -34,6 +35,12 @@ describe('WeatherModule (e2e)', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
+    const cache = app.get<CachePort>(CACHE_PORT);
+    await Promise.all([
+      cache.delete('weather:geo:florianópolis'),
+      cache.delete('weather:forecast:-27.60:-48.55:CELSIUS:1'),
+      cache.delete('weather:forecast:-23.55:-46.63:CELSIUS:1'),
+    ]);
     const hasher = app.get<PasswordHasherPort>(PASSWORD_HASHER_PORT);
     const passwordHash = await hasher.hash(password);
 

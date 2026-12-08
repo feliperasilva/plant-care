@@ -146,6 +146,10 @@ export const resendVerificationSchema = z.object({
   email: emailSchema,
 });
 
+export const googleLoginSchema = z.object({
+  idToken: z.string().trim().min(1, 'Google ID token is required'),
+});
+
 export type RegisterClientInput = z.infer<typeof registerClientSchema>;
 export type FloristStep1Input = z.infer<typeof floristStep1Schema>;
 export type FloristStep2Input = z.infer<typeof floristStep2Schema>;
@@ -156,3 +160,4 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
