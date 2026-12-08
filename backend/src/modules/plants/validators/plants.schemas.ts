@@ -111,6 +111,20 @@ export const listPlantsQuerySchema = z.object({
   health: z.enum(['ALL', 'NEEDS_CARE', 'HEALTHY']).default('ALL'),
 });
 
+export const plantOrganSchema = z.enum([
+  'auto',
+  'leaf',
+  'flower',
+  'fruit',
+  'bark',
+]);
+
+export const identifyPlantSchema = z.object({
+  organ: plantOrganSchema.default('auto'),
+  lang: z.string().trim().min(2).max(10).optional(),
+});
+
 export type CreatePlantInput = z.infer<typeof createPlantSchema>;
 export type UpdatePlantInput = z.infer<typeof updatePlantSchema>;
 export type ListPlantsQuery = z.infer<typeof listPlantsQuerySchema>;
+export type IdentifyPlantInput = z.infer<typeof identifyPlantSchema>;

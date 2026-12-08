@@ -51,3 +51,18 @@ export class UpdatePlantSwaggerDto {
   @ApiPropertyOptional({ example: 'Regar a cada 4 dias.', nullable: true })
   notes?: string | null;
 }
+
+export class IdentifyPlantSwaggerDto {
+  @ApiProperty({ type: 'string', format: 'binary' })
+  photo: unknown;
+
+  @ApiPropertyOptional({
+    enum: ['auto', 'leaf', 'flower', 'fruit', 'bark'],
+    default: 'auto',
+    example: 'auto',
+  })
+  organ?: 'auto' | 'leaf' | 'flower' | 'fruit' | 'bark';
+
+  @ApiPropertyOptional({ example: 'pt' })
+  lang?: string;
+}

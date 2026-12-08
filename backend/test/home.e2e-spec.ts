@@ -16,6 +16,8 @@ import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import { PASSWORD_HASHER_PORT } from '../src/modules/auth/contracts/password-hasher.port';
 import type { PasswordHasherPort } from '../src/modules/auth/contracts/password-hasher.port';
+import { WEATHER_PROVIDER_PORT } from '../src/modules/home/contracts/weather-provider.port';
+import { UnavailableWeatherProviderService } from '../src/modules/home/services/unavailable-weather-provider.service';
 
 describe('HomeModule (e2e)', () => {
   let app: INestApplication<App>;
@@ -36,7 +38,10 @@ describe('HomeModule (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(WEATHER_PROVIDER_PORT)
+      .useValue(new UnavailableWeatherProviderService())
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
