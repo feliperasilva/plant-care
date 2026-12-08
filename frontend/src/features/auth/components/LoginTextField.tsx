@@ -23,9 +23,11 @@ type LoginTextFieldProps = Pick<
   | 'textContentType'
 > & {
   accessibilityLabel: string;
+  contentPaddingHorizontal?: number;
   iconName: NonNullable<ComponentProps<typeof SymbolView>['name']>;
   onChangeText: (value: string) => void;
   placeholder: string;
+  showPasswordToggle?: boolean;
   value: string;
 };
 
@@ -36,12 +38,14 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
       autoCapitalize,
       autoComplete,
       autoCorrect,
+      contentPaddingHorizontal = 16,
       iconName,
       keyboardType,
       onChangeText,
       onSubmitEditing,
       placeholder,
       returnKeyType,
+      showPasswordToggle = true,
       secureTextEntry,
       textContentType,
       value,
@@ -51,7 +55,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingHorizontal: contentPaddingHorizontal }]}>
         <SymbolView
           accessibilityElementsHidden
           importantForAccessibility="no"
@@ -78,7 +82,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
           underlineColorAndroid="transparent"
           value={value}
         />
-        {secureTextEntry && (
+        {secureTextEntry && showPasswordToggle && (
           <Pressable
             accessibilityHint={
               isPasswordVisible ? 'Oculta a senha no campo.' : 'Exibe a senha em texto.'
@@ -109,7 +113,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    height: 52,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
