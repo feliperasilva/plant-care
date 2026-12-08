@@ -9,6 +9,9 @@ build/
 # Logs
 logs/
 *.log
+
+# Local uploads
+uploads/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

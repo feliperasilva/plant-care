@@ -194,10 +194,46 @@ describe('AuthModule (e2e)', () => {
       })
       .expect(201);
 
-    const floristId = (step1Res.body as { id: string }).id;
+    const {
+      id: floristId,
+      draftToken,
+      registrationStatus,
+    } = step1Res.body as {
+      id: string;
+      draftToken: string;
+      registrationStatus: string;
+    };
+    expect(draftToken).toBeTruthy();
+    expect(registrationStatus).toBe('INCOMPLETE');
+
+    // Draft cannot be read or modified without valid X-Florist-Draft-Token
+    await request(app.getHttpServer())
+      .get(`/api/auth/florists/${floristId}`)
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .get(`/api/auth/florists/${floristId}`)
+      .set('X-Florist-Draft-Token', 'invalid-draft-token')
+      .expect(401);
+
+    // Resume draft with valid X-Florist-Draft-Token
+    const resumeRes = await request(app.getHttpServer())
+      .get(`/api/auth/florists/${floristId}`)
+      .set('X-Florist-Draft-Token', draftToken)
+      .expect(200);
+
+    expect(resumeRes.body).toEqual(
+      expect.objectContaining({
+        id: floristId,
+        name: 'Floricultura Verde Vida',
+        registrationStep: 1,
+        registrationStatus: 'INCOMPLETE',
+      }),
+    );
 
     await request(app.getHttpServer())
       .put(`/api/auth/florists/${floristId}/step-1`)
+      .set('X-Florist-Draft-Token', draftToken)
       .send({
         name: 'Floricultura Verde Vida Atualizada',
         cnpj: testCnpj,
@@ -214,6 +250,7 @@ describe('AuthModule (e2e)', () => {
 
     const step2Res = await request(app.getHttpServer())
       .post(`/api/auth/florists/${floristId}/step-2`)
+      .set('X-Florist-Draft-Token', draftToken)
       .send({
         ownerFullName: 'João Pereira',
         ownerPhone: '81988887777',
@@ -227,9 +264,17 @@ describe('AuthModule (e2e)', () => {
       expect.objectContaining({
         floristId,
         status: 'PENDING_EMAIL_VERIFICATION',
+        registrationStep: 2,
+        registrationStatus: 'COMPLETED',
         requiresEmailVerification: true,
       }),
     );
+
+    // Completed registration cannot be resumed or re-submitted as draft
+    await request(app.getHttpServer())
+      .get(`/api/auth/florists/${floristId}`)
+      .set('X-Florist-Draft-Token', draftToken)
+      .expect(409);
 
     await request(app.getHttpServer())
       .post('/api/auth/login')

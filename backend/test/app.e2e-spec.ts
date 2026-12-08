@@ -41,6 +41,17 @@ describe('AppController (e2e)', () => {
     );
   });
 
+  it('/api/metrics (GET)', async () => {
+    await request(app.getHttpServer()).get('/api/health').expect(200);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/metrics')
+      .expect(200);
+
+    expect(response.text).toContain('http_requests_total');
+    expect(response.text).toContain('http_request_duration_seconds');
+  });
+
   afterEach(async () => {
     await app.close();
   });

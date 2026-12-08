@@ -140,4 +140,36 @@ describe('AuthService', () => {
     expect(result.message).toContain('If an account with that email exists');
     expect(sendPasswordResetEmailMock).not.toHaveBeenCalled();
   });
+
+  it('rejects reading florist draft with missing or invalid draft token', async () => {
+    const { prisma, service } = createMocks();
+    (prisma.florist.findUnique as jest.Mock).mockResolvedValue({
+      id: 'florist-1',
+      registrationStep: 1,
+      ownerAccountId: null,
+      draftTokenHash: '0'.repeat(64),
+    });
+
+    await expect(
+      service.getFloristRegistration('florist-1', undefined),
+    ).rejects.toThrow(UnauthorizedException);
+
+    await expect(
+      service.getFloristRegistration('florist-1', 'wrong-token'),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('rejects reading florist draft once registration is completed', async () => {
+    const { prisma, service } = createMocks();
+    (prisma.florist.findUnique as jest.Mock).mockResolvedValue({
+      id: 'florist-1',
+      registrationStep: 2,
+      ownerAccountId: 'acc-1',
+      draftTokenHash: null,
+    });
+
+    await expect(
+      service.getFloristRegistration('florist-1', 'any-token'),
+    ).rejects.toThrow(ConflictException);
+  });
 });

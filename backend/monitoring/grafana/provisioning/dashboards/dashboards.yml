@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: PlantCare
+    orgId: 1
+    folder: PlantCare
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

@@ -28,6 +28,26 @@ enum PlantEnvironment {
   BOTH
 }
 
+enum CareType {
+  WATERING
+  FERTILIZING
+  PRUNING
+  OTHER
+}
+
+enum RecurrenceType {
+  NONE
+  DAILY
+  WEEKLY
+  CUSTOM_DAYS
+}
+
+enum CareScheduleStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
 model Account {
   id                      String                   @id @default(uuid()) @db.Char(36)
   email                   String                   @unique @db.VarChar(255)
@@ -45,6 +65,7 @@ model Account {
   sessions                AuthSession[]
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
+  followedFlorists        FloristFollow[]
 
   @@map("accounts")
 }
@@ -86,9 +107,59 @@ model Plant {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
   ownerAccount   Account          @relation(fields: [ownerAccountId], references: [id], onDelete: Cascade)
+  careLogs       CareLog[]
+  careSchedules  CareSchedule[]
+  evolutionEntries EvolutionEntry[]
 
   @@index([ownerAccountId])
   @@map("plants")
+}
+
+model CareLog {
+  id          String   @id @default(uuid()) @db.Char(36)
+  plantId     String   @map("plant_id") @db.Char(36)
+  type        CareType
+  performedAt DateTime @map("performed_at")
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  plant       Plant    @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, performedAt])
+  @@map("care_logs")
+}
+
+model CareSchedule {
+  id                      String             @id @default(uuid()) @db.Char(36)
+  plantId                 String             @map("plant_id") @db.Char(36)
+  type                    CareType
+  scheduledAt             DateTime           @map("scheduled_at")
+  recurrenceType          RecurrenceType     @default(NONE) @map("recurrence_type")
+  recurrenceIntervalDays  Int?               @map("recurrence_interval_days")
+  status                  CareScheduleStatus @default(PENDING)
+  notes                   String?            @db.Text
+  completedAt             DateTime?          @map("completed_at")
+  cancelledAt             DateTime?          @map("cancelled_at")
+  generatedNextScheduleId String?            @unique @map("generated_next_schedule_id") @db.Char(36)
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
+  plant                   Plant              @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, status, scheduledAt])
+  @@map("care_schedules")
+}
+
+model EvolutionEntry {
+  id          String   @id @default(uuid()) @db.Char(36)
+  plantId     String   @map("plant_id") @db.Char(36)
+  description String   @db.Text
+  entryDate   DateTime @map("entry_date")
+  photoUrl    String?  @map("photo_url") @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  plant       Plant    @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, entryDate])
+  @@map("evolution_entries")
 }
 
 model Florist {
@@ -107,12 +178,50 @@ model Florist {
   complement       String?  @db.VarChar(120)
   ownerFullName    String?  @map("owner_full_name") @db.VarChar(150)
   ownerPhone       String?  @map("owner_phone") @db.VarChar(20)
-  registrationStep Int      @default(1) @map("registration_step")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
-  ownerAccount     Account? @relation(fields: [ownerAccountId], references: [id], onDelete: SetNull)
+  registrationStep   Int              @default(1) @map("registration_step")
+  draftTokenHash     String?          @map("draft_token_hash") @db.Char(64)
+  coverImageUrl      String?          @map("cover_image_url") @db.VarChar(500)
+  shortDescription   String?          @map("short_description") @db.VarChar(280)
+  aboutText          String?          @map("about_text") @db.Text
+  openingHours       String?          @map("opening_hours") @db.VarChar(255)
+  deliveryPickupInfo String?          @map("delivery_pickup_info") @db.VarChar(500)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  ownerAccount       Account?         @relation(fields: [ownerAccountId], references: [id], onDelete: SetNull)
+  products           FloristProduct[]
+  followers          FloristFollow[]
 
+  @@index([registrationStep, name])
   @@map("florists")
+}
+
+model FloristProduct {
+  id          String   @id @default(uuid()) @db.Char(36)
+  floristId   String   @map("florist_id") @db.Char(36)
+  name        String   @db.VarChar(150)
+  category    String?  @db.VarChar(80)
+  priceCents  Int?     @map("price_cents")
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  isAvailable Boolean  @default(true) @map("is_available")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  florist     Florist  @relation(fields: [floristId], references: [id], onDelete: Cascade)
+
+  @@index([floristId, name])
+  @@map("florist_products")
+}
+
+model FloristFollow {
+  id              String   @id @default(uuid()) @db.Char(36)
+  clientAccountId String   @map("client_account_id") @db.Char(36)
+  floristId       String   @map("florist_id") @db.Char(36)
+  createdAt       DateTime @default(now()) @map("created_at")
+  clientAccount   Account  @relation(fields: [clientAccountId], references: [id], onDelete: Cascade)
+  florist         Florist  @relation(fields: [floristId], references: [id], onDelete: Cascade)
+
+  @@unique([clientAccountId, floristId])
+  @@index([floristId])
+  @@map("florist_follows")
 }
 
 model AuthSession {
