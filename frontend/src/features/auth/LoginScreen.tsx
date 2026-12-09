@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,11 +19,16 @@ import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { colors, spacing, typography } from '@/theme';
 
+import { AuthDecorations } from './components/AuthDecorations';
 import { LoginBrand } from './components/LoginBrand';
 import { LoginTextField } from './components/LoginTextField';
 
 export function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const compactness = Math.min(1, Math.max(0, (844 - height) / 104));
+  const space = (reference: number, compact: number) =>
+    reference + (compact - reference) * compactness;
   const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const loadingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,27 +70,7 @@ export function LoginScreen() {
 
   return (
     <View style={styles.screen}>
-      <View pointerEvents="none" style={styles.decorations}>
-        <View style={styles.topLeavesTransform}>
-          <Image
-            accessibilityElementsHidden
-            contentFit="cover"
-            importantForAccessibility="no"
-            source={require('@/assets/images/login/login-leaves.png')}
-            style={styles.topLeavesImage}
-          />
-        </View>
-        {!isKeyboardVisible && (
-          <Image
-            accessibilityElementsHidden
-            contentFit="cover"
-            contentPosition="bottom"
-            importantForAccessibility="no"
-            source={require('@/assets/images/login/login-leaves.png')}
-            style={styles.bottomLeaves}
-          />
-        )}
-      </View>
+      <AuthDecorations isKeyboardVisible={isKeyboardVisible} variant="login" />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -93,8 +79,9 @@ export function LoginScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              paddingTop: Math.max(82, insets.top + 23),
-              paddingBottom: Math.max(84, insets.bottom + 50),
+              justifyContent: compactness > 0 ? 'center' : 'flex-start',
+              paddingTop: Math.max(space(82, 52), insets.top + space(23, 16)),
+              paddingBottom: Math.max(space(84, 40), insets.bottom + space(50, 24)),
             },
           ]}
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -102,16 +89,19 @@ export function LoginScreen() {
           showsVerticalScrollIndicator={false}
           style={styles.scrollView}>
           <View style={styles.content}>
-            <LoginBrand />
+            <LoginBrand scale={1 - compactness * 0.1} style={{ marginBottom: space(51, 32) }} />
 
             <Typography style={styles.title} variant="title">
               Bem-vindo de Volta!
             </Typography>
-            <Typography color="textSecondary" style={styles.supportingText} variant="bodySmall">
+            <Typography
+              color="textSecondary"
+              style={[styles.supportingText, { marginTop: space(15, 12) }]}
+              variant="bodySmall">
               Faça login para acessar suas plantas,{'\n'}cuidados e lembretes
             </Typography>
 
-            <View style={styles.emailField}>
+            <View style={{ marginTop: space(30, 24) }}>
               <LoginTextField
                 ref={emailInputRef}
                 accessibilityLabel="E-mail"
@@ -129,7 +119,7 @@ export function LoginScreen() {
               />
             </View>
 
-            <View style={styles.passwordField}>
+            <View style={{ marginTop: space(16, 12) }}>
               <LoginTextField
                 ref={passwordInputRef}
                 accessibilityLabel="Senha"
@@ -147,7 +137,7 @@ export function LoginScreen() {
               />
             </View>
 
-            <View style={styles.optionsRow}>
+            <View style={[styles.optionsRow, { marginTop: space(20, 16) }]}>
               <View style={styles.rememberGroup}>
                 <Pressable
                   accessibilityLabel="Lembrar de mim"
@@ -192,12 +182,12 @@ export function LoginScreen() {
               accessibilityLabel={isLoading ? 'Entrando' : 'Entrar'}
               loading={isLoading}
               onPress={handleLogin}
-              style={styles.primaryButton}
+              style={[styles.primaryButton, { marginTop: space(28, 20) }]}
               title="Entrar"
               titleStyle={styles.buttonLabel}
             />
 
-            <View style={styles.divider}>
+            <View style={[styles.divider, { marginTop: space(16, 14) }]}>
               <View style={styles.dividerLine} />
               <Typography color="textMuted" style={styles.dividerLabel} variant="caption">
                 ou
@@ -218,19 +208,17 @@ export function LoginScreen() {
                   style={styles.googleIconSlot}
                 />
               }
-              style={styles.googleButton}
+              style={[styles.googleButton, { marginTop: space(12, 10) }]}
               title="Continuar com o Google"
               titleStyle={styles.buttonLabel}
               variant="outline"
             />
 
             <Pressable
-              accessibilityHint="O cadastro ainda não está disponível."
               accessibilityLabel="Não tem conta? Criar conta"
               accessibilityRole="link"
-              accessibilityState={{ disabled: true }}
-              disabled
-              style={styles.signUpLink}>
+              onPress={() => router.replace('/register')}
+              style={[styles.signUpLink, { marginTop: space(50, 28) }]}>
               <Typography color="textSecondary" style={styles.signUpText} variant="caption">
                 Não tem conta?{' '}
                 <Typography color="actionPrimary" style={styles.signUpAction} variant="caption">
@@ -248,35 +236,7 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    overflow: 'hidden',
     backgroundColor: colors.semantic.surface,
-  },
-  decorations: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  },
-  topLeavesTransform: {
-    position: 'absolute',
-    top: 2,
-    left: -11,
-    width: 177,
-    height: 173,
-    transform: [{ rotate: '90deg' }],
-  },
-  topLeavesImage: {
-    width: '100%',
-    height: '100%',
-    transform: [{ scaleX: -1 }],
-  },
-  bottomLeaves: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 199,
-    height: 138,
   },
   keyboardAvoidingView: {
     flex: 1,
@@ -301,17 +261,10 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.normal,
   },
   supportingText: {
-    marginTop: 15,
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.fontSize.md,
     lineHeight: 21,
     letterSpacing: typography.letterSpacing.normal,
-  },
-  emailField: {
-    marginTop: 30,
-  },
-  passwordField: {
-    marginTop: 16,
   },
   optionsRow: {
     minHeight: 20,
@@ -320,7 +273,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     rowGap: spacing.xs,
-    marginTop: 20,
   },
   rememberGroup: {
     flexDirection: 'row',
@@ -374,9 +326,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     width: '100%',
-    height: 52,
     minHeight: 52,
-    marginTop: 28,
     paddingHorizontal: 16,
     paddingVertical: 0,
     borderRadius: 14,
@@ -395,7 +345,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'center',
     gap: 12,
-    marginTop: 16,
   },
   dividerLine: {
     flex: 1,
@@ -410,9 +359,7 @@ const styles = StyleSheet.create({
   },
   googleButton: {
     width: '100%',
-    height: 52,
     minHeight: 52,
-    marginTop: 12,
     paddingHorizontal: 16,
     paddingVertical: 0,
     borderWidth: 1,
@@ -430,7 +377,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginTop: 50,
   },
   signUpText: {
     fontFamily: typography.fontFamily.regular,
