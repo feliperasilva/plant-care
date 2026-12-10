@@ -8,7 +8,7 @@ import { colors, radius, typography } from '@/theme';
 import type { FloristDemo } from '../data/homeDemoData';
 
 type FloristSectionProps = {
-  florist: FloristDemo;
+  florist: FloristDemo | null;
 };
 
 export function FloristSection({ florist }: FloristSectionProps) {
@@ -19,47 +19,57 @@ export function FloristSection({ florist }: FloristSectionProps) {
         <Typography style={styles.seeAll}>Ver todas</Typography>
       </View>
 
-      <Card style={styles.floristCard}>
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={styles.floristIcon}>
-          <SymbolView
-            name={{ ios: 'house.fill', android: 'home_and_garden', web: 'home_and_garden' }}
-            size={28}
-            tintColor={colors.green[600]}
-          />
-        </View>
+      {florist ? (
+        <>
+          <Card style={styles.floristCard}>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={styles.floristIcon}>
+              <SymbolView
+                name={{ ios: 'house.fill', android: 'home_and_garden', web: 'home_and_garden' }}
+                size={28}
+                tintColor={colors.green[600]}
+              />
+            </View>
 
-        <View style={styles.floristDetails}>
-          <Typography style={styles.floristName}>{florist.name}</Typography>
-          <View style={styles.locationRow}>
-            <SymbolView
-              name={{
-                ios: 'mappin.and.ellipse',
-                android: 'location_on',
-                web: 'location_on',
-              }}
-              size={16}
-              tintColor={colors.green[600]}
-            />
-            <Typography style={styles.location}>{florist.locationLabel}</Typography>
-          </View>
-        </View>
+            <View style={styles.floristDetails}>
+              <Typography style={styles.floristName}>{florist.name}</Typography>
+              <View style={styles.locationRow}>
+                <SymbolView
+                  name={{
+                    ios: 'mappin.and.ellipse',
+                    android: 'location_on',
+                    web: 'location_on',
+                  }}
+                  size={16}
+                  tintColor={colors.green[600]}
+                />
+                <Typography style={styles.location}>{florist.locationLabel}</Typography>
+              </View>
+            </View>
 
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={styles.arrowContainer}>
-          <SymbolView
-            name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-            size={24}
-            tintColor={colors.green[600]}
-          />
-        </View>
-      </Card>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={styles.arrowContainer}>
+              <SymbolView
+                name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
+                size={24}
+                tintColor={colors.green[600]}
+              />
+            </View>
+          </Card>
 
-      <Typography style={styles.disclosure}>{florist.disclosureLabel}</Typography>
+          <Typography style={styles.disclosure}>{florist.disclosureLabel}</Typography>
+        </>
+      ) : (
+        <Card style={styles.emptyCard}>
+          <Typography color="textSecondary" style={styles.emptyText}>
+            Nenhuma floricultura em destaque disponível no momento.
+          </Typography>
+        </Card>
+      )}
     </View>
   );
 }
@@ -151,5 +161,18 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.xs,
     lineHeight: typography.fontSize.xs * 1.5,
     letterSpacing: typography.letterSpacing.normal,
+  },
+  emptyCard: {
+    marginTop: 8,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.semantic.border,
+    borderRadius: radius.xl,
+    backgroundColor: colors.semantic.surfaceSecondary,
+  },
+  emptyText: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.sm,
+    lineHeight: typography.fontSize.sm * 1.5,
   },
 });
