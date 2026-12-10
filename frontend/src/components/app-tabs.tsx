@@ -30,6 +30,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="login" />
+      <NativeTabs.Trigger name="register" />
       <NativeTabs.Trigger name="reminder" />
       <NativeTabs.Trigger name="reminders" />
       <NativeTabs.Trigger name="splash" />

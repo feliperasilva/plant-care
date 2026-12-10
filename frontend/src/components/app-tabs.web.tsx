@@ -31,6 +31,9 @@ export default function AppTabs() {
           <TabTrigger name="login" href="/login" asChild>
             <TabButton>Login</TabButton>
           </TabTrigger>
+          <TabTrigger name="register" href="/register" asChild>
+            <TabButton>Register</TabButton>
+          </TabTrigger>
           <TabTrigger name="reminder" href="/reminder" asChild>
             <TabButton>Reminder</TabButton>
           </TabTrigger>
