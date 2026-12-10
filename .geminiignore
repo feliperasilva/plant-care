@@ -13,9 +13,11 @@ uploads/
 web-build/
 .kotlin/
 .metro-health-check*
+expo-env.d.ts
+*.orig.*
 frontend/ios/
 frontend/android/
-frontend/expo.icon/
+frontend/assets/expo.icon/
 
 # === ASSETS & BINÁRIOS ===
 *.png
