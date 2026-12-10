@@ -4,6 +4,7 @@ export interface AuthConfig {
   refreshTokenTtlDays: number;
   emailVerificationTtlHours: number;
   passwordResetTtlMinutes: number;
+  googleWebClientId: string | null;
 }
 
 const DEV_JWT_SECRET_FALLBACK =
@@ -79,5 +80,6 @@ export function loadAuthConfig(
     ),
     emailVerificationTtlHours: DEFAULT_EMAIL_VERIFICATION_TTL_HOURS,
     passwordResetTtlMinutes: DEFAULT_PASSWORD_RESET_TTL_MINUTES,
+    googleWebClientId: env.GOOGLE_WEB_CLIENT_ID?.trim() || null,
   };
 }

@@ -6,10 +6,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AccountRole, AccountStatus } from '@prisma/client';
+import { AccountRole, AccountStatus, OAuthProvider } from '@prisma/client';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   CACHE_PORT,
@@ -23,6 +25,10 @@ import { loadAuthConfig } from '../../../config/auth.config';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuthenticatedUser } from '../contracts/auth-user.interface';
 import {
+  GOOGLE_TOKEN_VERIFIER_PORT,
+  type GoogleTokenVerifierPort,
+} from '../contracts/google-token-verifier.port';
+import {
   PASSWORD_HASHER_PORT,
   type PasswordHasherPort,
 } from '../contracts/password-hasher.port';
@@ -33,6 +39,7 @@ import {
   FloristStep1Input,
   FloristStep2Input,
   ForgotPasswordInput,
+  GoogleLoginInput,
   LoginInput,
   RefreshTokenInput,
   RegisterClientInput,
@@ -95,6 +102,9 @@ export class AuthService {
     private readonly passwordHasher: PasswordHasherPort,
     @Inject(CACHE_PORT) private readonly cache: CachePort,
     @Inject(EMAIL_SENDER_PORT) private readonly emailSender: EmailSenderPort,
+    @Optional()
+    @Inject(GOOGLE_TOKEN_VERIFIER_PORT)
+    private readonly googleVerifier?: GoogleTokenVerifierPort,
   ) {}
 
   async registerClient(
@@ -472,7 +482,7 @@ export class AuthService {
       select: { id: true, passwordHash: true, role: true, status: true },
     });
 
-    if (!account) {
+    if (!account || !account.passwordHash) {
       await this.passwordHasher.verify(input.password, DUMMY_PASSWORD_HASH);
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -496,6 +506,156 @@ export class AuthService {
     }
 
     return this.issueTokens(account.id, account.role);
+  }
+
+  async loginWithGoogle(input: GoogleLoginInput): Promise<AuthTokensResponse> {
+    if (!this.googleVerifier) {
+      throw new ServiceUnavailableException(
+        'Google authentication is not configured',
+      );
+    }
+
+    const googleUser = await this.googleVerifier.verifyIdToken(input.idToken);
+
+    const existingOAuth = await this.prisma.oAuthAccount.findUnique({
+      where: {
+        provider_providerAccountId: {
+          provider: OAuthProvider.GOOGLE,
+          providerAccountId: googleUser.sub,
+        },
+      },
+      include: {
+        account: {
+          select: {
+            id: true,
+            role: true,
+            status: true,
+            deletionRequestedAt: true,
+          },
+        },
+      },
+    });
+
+    if (existingOAuth) {
+      this.assertGoogleEligibleAccount(existingOAuth.account);
+      return this.issueTokens(
+        existingOAuth.account.id,
+        existingOAuth.account.role,
+      );
+    }
+
+    const existingAccount = await this.prisma.account.findUnique({
+      where: { email: googleUser.email },
+      select: {
+        id: true,
+        role: true,
+        status: true,
+        deletionRequestedAt: true,
+        emailVerifiedAt: true,
+        clientProfile: { select: { avatarUrl: true } },
+      },
+    });
+
+    if (existingAccount) {
+      this.assertGoogleEligibleAccount(existingAccount);
+
+      const now = new Date();
+      await this.prisma.$transaction(async (tx) => {
+        await tx.oAuthAccount.create({
+          data: {
+            accountId: existingAccount.id,
+            provider: OAuthProvider.GOOGLE,
+            providerAccountId: googleUser.sub,
+          },
+        });
+
+        if (
+          existingAccount.status === AccountStatus.PENDING_EMAIL_VERIFICATION ||
+          !existingAccount.emailVerifiedAt
+        ) {
+          await tx.account.update({
+            where: { id: existingAccount.id },
+            data: {
+              status: AccountStatus.ACTIVE,
+              emailVerifiedAt: existingAccount.emailVerifiedAt ?? now,
+            },
+          });
+        }
+
+        if (
+          existingAccount.clientProfile &&
+          !existingAccount.clientProfile.avatarUrl &&
+          googleUser.picture
+        ) {
+          await tx.clientProfile.update({
+            where: { accountId: existingAccount.id },
+            data: { avatarUrl: googleUser.picture },
+          });
+        }
+      });
+
+      return this.issueTokens(existingAccount.id, existingAccount.role);
+    }
+
+    const createdAccount = await this.prisma.$transaction(async (tx) => {
+      const account = await tx.account.create({
+        data: {
+          email: googleUser.email,
+          passwordHash: null,
+          role: AccountRole.CLIENT,
+          status: AccountStatus.ACTIVE,
+          emailVerifiedAt: new Date(),
+        },
+        select: { id: true, role: true },
+      });
+
+      await tx.clientProfile.create({
+        data: {
+          accountId: account.id,
+          name: googleUser.name,
+          avatarUrl: googleUser.picture,
+        },
+      });
+
+      await tx.clientPreferences.create({
+        data: {
+          accountId: account.id,
+        },
+      });
+
+      await tx.oAuthAccount.create({
+        data: {
+          accountId: account.id,
+          provider: OAuthProvider.GOOGLE,
+          providerAccountId: googleUser.sub,
+        },
+      });
+
+      return account;
+    });
+
+    return this.issueTokens(createdAccount.id, createdAccount.role);
+  }
+
+  private assertGoogleEligibleAccount(account: {
+    role: AccountRole;
+    status: AccountStatus;
+    deletionRequestedAt: Date | null;
+  }): void {
+    if (account.role !== AccountRole.CLIENT) {
+      throw new ForbiddenException(
+        'Google login is available only for client accounts',
+      );
+    }
+
+    if (
+      account.status === AccountStatus.BLOCKED ||
+      account.deletionRequestedAt
+    ) {
+      throw new ForbiddenException(
+        'Account is blocked or scheduled for deletion',
+      );
+    }
   }
 
   async refresh(input: RefreshTokenInput): Promise<AuthTokensResponse> {
@@ -628,6 +788,11 @@ export class AuthService {
     });
     if (!account) {
       throw new NotFoundException('Account not found');
+    }
+    if (!account.passwordHash) {
+      throw new BadRequestException(
+        'Password login is not configured for this account',
+      );
     }
 
     const currentMatches = await this.passwordHasher.verify(
