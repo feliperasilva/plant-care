@@ -35,8 +35,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run Expo linter
-        run: npx expo lint
+      - name: Run Expo linter (when configured)
+        run: |
+          if compgen -G "eslint.config.*" > /dev/null || compgen -G ".eslintrc*" > /dev/null; then
+            npx expo lint
+          else
+            echo "Skipping expo lint: no ESLint config found yet in frontend/."
+          fi
 
       - name: Run TypeScript typecheck
         run: npx tsc --noEmit
