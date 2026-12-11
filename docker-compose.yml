@@ -61,9 +61,6 @@ services:
         EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-/api}
     container_name: plantcare-frontend
     restart: unless-stopped
-    depends_on:
-      backend:
-        condition: service_healthy
     networks:
       - plantcare_net
 
