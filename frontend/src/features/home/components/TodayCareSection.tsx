@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
+import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, typography } from '@/theme';
+import { colors, radius, typography } from '@/theme';
 
 import { CareTaskCard } from './CareTaskCard';
 import type { CareTaskDemo } from '../data/homeDemoData';
@@ -21,11 +22,19 @@ export function TodayCareSection({
         <Typography style={styles.title}>Cuidados de hoje</Typography>
         <Typography style={styles.pendingCount}>{pendingTasksLabel}</Typography>
       </View>
-      <View style={styles.cards}>
-        {careTasks.map((task) => (
-          <CareTaskCard key={task.id} task={task} />
-        ))}
-      </View>
+      {careTasks.length === 0 ? (
+        <Card style={styles.emptyCard}>
+          <Typography color="textSecondary" style={styles.emptyText}>
+            Nenhum cuidado pendente para hoje. Suas plantas estão em dia!
+          </Typography>
+        </Card>
+      ) : (
+        <View style={styles.cards}>
+          {careTasks.map((task) => (
+            <CareTaskCard key={task.id} task={task} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -56,5 +65,17 @@ const styles = StyleSheet.create({
   },
   cards: {
     gap: 12,
+  },
+  emptyCard: {
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.semantic.border,
+    borderRadius: radius.xl,
+    backgroundColor: colors.semantic.surfaceSecondary,
+  },
+  emptyText: {
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.sm,
+    lineHeight: typography.fontSize.sm * 1.5,
   },
 });

@@ -17,9 +17,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
+import { toApiError } from '@/services/api/errors';
 import { colors, spacing, typography } from '@/theme';
 
+import { useAuth } from './AuthContext';
+import { validateLoginFields } from './authValidation';
 import { AuthDecorations } from './components/AuthDecorations';
+import { AuthErrorBanner } from './components/AuthErrorBanner';
 import { LoginBrand } from './components/LoginBrand';
 import { LoginTextField } from './components/LoginTextField';
 
@@ -29,13 +33,14 @@ export function LoginScreen() {
   const compactness = Math.min(1, Math.max(0, (844 - height) / 104));
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
+  const { login } = useAuth();
   const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const loadingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -47,25 +52,36 @@ export function LoginScreen() {
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
-
-      if (loadingTimeout.current !== null) {
-        clearTimeout(loadingTimeout.current);
-      }
     };
   }, []);
 
-  const handleLogin = () => {
-    if (loadingTimeout.current !== null) {
+  const handleLogin = async () => {
+    if (isLoading) {
+      return;
+    }
+
+    const validationError = validateLoginFields(email, password);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
     Keyboard.dismiss();
+    setErrorMessage(null);
     setIsLoading(true);
-    loadingTimeout.current = setTimeout(() => {
-      loadingTimeout.current = null;
-      setIsLoading(false);
+
+    try {
+      await login({
+        email: email.trim().toLowerCase(),
+        password,
+        rememberMe,
+      });
       router.replace('/');
-    }, 900);
+    } catch (error) {
+      setErrorMessage(toApiError(error).message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -178,10 +194,12 @@ export function LoginScreen() {
               </Pressable>
             </View>
 
+            <AuthErrorBanner message={errorMessage} />
+
             <Button
               accessibilityLabel={isLoading ? 'Entrando' : 'Entrar'}
               loading={isLoading}
-              onPress={handleLogin}
+              onPress={() => void handleLogin()}
               style={[styles.primaryButton, { marginTop: space(28, 20) }]}
               title="Entrar"
               titleStyle={styles.buttonLabel}

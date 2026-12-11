@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Typography } from '@/components/ui/Typography';
+import { useAuth } from '@/features/auth/AuthContext';
 import { colors, typography } from '@/theme';
 
 const SPLASH_SYMBOL_SVG = encodeURIComponent(
@@ -21,6 +22,8 @@ interface SplashScreenProps {
 
 export function SplashScreen({ autoNavigate = true, delayMs = 1500 }: SplashScreenProps) {
   const router = useRouter();
+  const { isAuthenticated, isRestoring } = useAuth();
+  const [minDelayElapsed, setMinDelayElapsed] = useState(false);
 
   useEffect(() => {
     if (!autoNavigate) {
@@ -28,11 +31,19 @@ export function SplashScreen({ autoNavigate = true, delayMs = 1500 }: SplashScre
     }
 
     const timer = setTimeout(() => {
-      router.replace('/login');
+      setMinDelayElapsed(true);
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [autoNavigate, delayMs, router]);
+  }, [autoNavigate, delayMs]);
+
+  useEffect(() => {
+    if (!autoNavigate || !minDelayElapsed || isRestoring) {
+      return;
+    }
+
+    router.replace(isAuthenticated ? '/' : '/login');
+  }, [autoNavigate, isAuthenticated, isRestoring, minDelayElapsed, router]);
 
   return (
     <View accessible accessibilityLabel="PlantCare" style={styles.screen}>

@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { AuthProvider } from '@/features/auth/AuthContext';
 import { colors, spacing, typography } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -54,8 +55,10 @@ export default function TabLayout() {
 
   return (
     <ThemeProvider value={DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+      <AuthProvider>
+        <AnimatedSplashOverlay />
+        <AppTabs />
+      </AuthProvider>
     </ThemeProvider>
   );
 }
