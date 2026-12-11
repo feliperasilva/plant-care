@@ -9,7 +9,8 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { colors, radius, typography } from '@/theme';
+import { Typography } from '@/components/ui/Typography';
+import { colors, radius, spacing, typography } from '@/theme';
 
 type LoginTextFieldProps = Pick<
   TextInputProps,
@@ -24,6 +25,7 @@ type LoginTextFieldProps = Pick<
 > & {
   accessibilityLabel: string;
   contentPaddingHorizontal?: number;
+  error?: string | null;
   iconName: NonNullable<ComponentProps<typeof SymbolView>['name']>;
   onChangeText: (value: string) => void;
   placeholder: string;
@@ -39,6 +41,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
       autoComplete,
       autoCorrect,
       contentPaddingHorizontal = 16,
+      error,
       iconName,
       keyboardType,
       onChangeText,
@@ -54,8 +57,16 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
   ) {
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
+    const hasError = Boolean(error);
+
     return (
-      <View style={[styles.container, { paddingHorizontal: contentPaddingHorizontal }]}>
+      <View style={styles.wrapper}>
+        <View
+          style={[
+            styles.container,
+            { paddingHorizontal: contentPaddingHorizontal },
+            hasError && styles.containerError,
+          ]}>
         <SymbolView
           accessibilityElementsHidden
           importantForAccessibility="no"
@@ -105,12 +116,21 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
             />
           </Pressable>
         )}
+        </View>
+        {error ? (
+          <Typography accessibilityRole="alert" style={styles.errorText} variant="caption">
+            {error}
+          </Typography>
+        ) : null}
       </View>
     );
   }
 );
 
 const styles = StyleSheet.create({
+  wrapper: {
+    width: '100%',
+  },
   container: {
     width: '100%',
     minHeight: 52,
@@ -122,6 +142,17 @@ const styles = StyleSheet.create({
     borderColor: colors.semantic.border,
     borderRadius: radius.lg,
     backgroundColor: colors.semantic.surfaceSecondary,
+  },
+  containerError: {
+    borderColor: colors.error[500],
+  },
+  errorText: {
+    marginTop: spacing.xs,
+    marginLeft: spacing.xs,
+    color: colors.error[700],
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.sm,
+    lineHeight: 16,
   },
   input: {
     flex: 1,

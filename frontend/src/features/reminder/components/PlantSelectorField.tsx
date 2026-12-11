@@ -11,12 +11,14 @@ interface PlantSelectorFieldProps {
   plants: readonly PlantOption[];
   selectedPlantId: string;
   onSelectPlant: (plantId: string) => void;
+  error?: string | null;
 }
 
 export function PlantSelectorField({
   plants,
   selectedPlantId,
   onSelectPlant,
+  error,
 }: PlantSelectorFieldProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -32,7 +34,7 @@ export function PlantSelectorField({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((current) => !current)}
-        style={styles.field}>
+        style={[styles.field, Boolean(error) && styles.fieldError]}>
         <SymbolView
           name={{ ios: 'leaf', android: 'eco', web: 'eco' }}
           size={22}
@@ -97,6 +99,11 @@ export function PlantSelectorField({
           )}
         </View>
       ) : null}
+      {error ? (
+        <Typography accessibilityRole="alert" style={styles.errorText}>
+          {error}
+        </Typography>
+      ) : null}
     </View>
   );
 }
@@ -125,6 +132,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 12,
+  },
+  fieldError: {
+    borderColor: colors.error[500],
+  },
+  errorText: {
+    marginTop: spacing.xs,
+    marginLeft: spacing.xs,
+    color: colors.error[700],
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.sm,
+    lineHeight: 16,
   },
   fieldValue: {
     flex: 1,

@@ -29,9 +29,10 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#123326",
+          "image": "./assets/images/brand/plantcare-symbol.png",
+          "imageWidth": 96,
+          "resizeMode": "contain"
         }
       ],
       "expo-image",

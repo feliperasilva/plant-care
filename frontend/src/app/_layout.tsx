@@ -1,15 +1,20 @@
 import { useFonts } from 'expo-font';
-import { DefaultTheme, ThemeProvider } from 'expo-router';
+import { DefaultTheme, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { ToastProvider } from '@/components/ui/ToastContext';
 import { AuthProvider } from '@/features/auth/AuthContext';
+import { SplashScreen as PlantCareSplash } from '@/features/splash/SplashScreen';
 import { colors, spacing, typography } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({
+  duration: 300,
+  fade: true,
+});
 
 const FONT_ASSETS = {
   [typography.fontFamily.regular]: require('@/assets/fonts/Inter_400Regular.ttf'),
@@ -31,8 +36,13 @@ function FontLoadingError() {
   );
 }
 
-export default function TabLayout() {
+export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+  const [isSplashDone, setIsSplashDone] = useState(false);
+  const [isSplashOverlayVisible, setIsSplashOverlayVisible] = useState(true);
+  const hasNavigatedToLoginRef = useRef(false);
+  const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     if (!fontError) {
@@ -45,6 +55,37 @@ export default function TabLayout() {
     });
   }, [fontError]);
 
+  const handleSplashReady = useCallback(() => {
+    SplashScreen.hideAsync().catch((splashError: unknown) => {
+      console.error('Failed to hide the native splash screen.', splashError);
+    });
+  }, []);
+
+  const handleSplashFinish = useCallback(() => {
+    setIsSplashDone(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isSplashDone || hasNavigatedToLoginRef.current) {
+      return;
+    }
+
+    hasNavigatedToLoginRef.current = true;
+    router.replace('/login');
+  }, [isSplashDone, router]);
+
+  useEffect(() => {
+    if (!isSplashDone || !isSplashOverlayVisible || pathname !== '/login') {
+      return;
+    }
+
+    const frameId = requestAnimationFrame(() => {
+      setIsSplashOverlayVisible(false);
+    });
+
+    return () => cancelAnimationFrame(frameId);
+  }, [isSplashDone, isSplashOverlayVisible, pathname]);
+
   if (fontError) {
     return <FontLoadingError />;
   }
@@ -55,15 +96,30 @@ export default function TabLayout() {
 
   return (
     <ThemeProvider value={DefaultTheme}>
-      <AuthProvider>
-        <AnimatedSplashOverlay />
-        <AppTabs />
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <View style={styles.rootContainer}>
+            {isSplashDone ? <AppTabs /> : null}
+            {isSplashOverlayVisible ? (
+              <View style={styles.splashContainer}>
+                <PlantCareSplash onFinish={handleSplashFinish} onReady={handleSplashReady} />
+              </View>
+            ) : null}
+          </View>
+        </AuthProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  rootContainer: {
+    flex: 1,
+  },
+  splashContainer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1000,
+  },
   errorContainer: {
     flex: 1,
     alignItems: 'center',
