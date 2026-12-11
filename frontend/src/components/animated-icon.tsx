@@ -35,7 +35,7 @@ export function AnimatedSplashOverlay() {
     },
   });
 
-  const splashContent = <PlantCareSplash autoNavigate={false} />;
+  const splashContent = <PlantCareSplash />;
 
   return animate ? (
     <Animated.View

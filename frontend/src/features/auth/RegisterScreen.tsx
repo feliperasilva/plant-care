@@ -17,12 +17,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { toApiError } from '@/services/api/errors';
 import { colors, spacing, typography } from '@/theme';
 
 import { useAuth } from './AuthContext';
-import { validateRegisterFields } from './authValidation';
+import { type RegisterFieldErrors, validateRegisterForm } from './authValidation';
 import { AuthDecorations } from './components/AuthDecorations';
 import { AuthErrorBanner } from './components/AuthErrorBanner';
 import { LoginBrand } from './components/LoginBrand';
@@ -35,6 +36,7 @@ export function RegisterScreen() {
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
   const { registerClient } = useAuth();
+  const { showToast } = useToast();
   const nameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -44,6 +46,7 @@ export function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
@@ -64,18 +67,23 @@ export function RegisterScreen() {
       return;
     }
 
-    const validationError = validateRegisterFields({
+    const validation = validateRegisterForm({
       name: fullName,
       email,
       password,
       confirmPassword: passwordConfirmation,
     });
-    if (validationError) {
-      setErrorMessage(validationError);
+    if (!validation.isValid) {
+      setFieldErrors(validation.fieldErrors);
+      setErrorMessage(null);
+      if (validation.summaryMessage) {
+        showToast({ type: 'error', message: validation.summaryMessage });
+      }
       return;
     }
 
     Keyboard.dismiss();
+    setFieldErrors({});
     setErrorMessage(null);
     setIsLoading(true);
 
@@ -86,9 +94,15 @@ export function RegisterScreen() {
         password,
         confirmPassword: passwordConfirmation,
       });
+      showToast({ type: 'success', message: 'Cadastro concluído com sucesso.' });
       router.replace('/');
     } catch (error) {
-      setErrorMessage(toApiError(error).message);
+      const apiError = toApiError(
+        error,
+        'Não foi possível concluir o cadastro. Verifique os dados e tente novamente.'
+      );
+      setErrorMessage(apiError.message);
+      showToast({ type: 'error', message: apiError.message, durationMs: 4000 });
     } finally {
       setIsLoading(false);
     }
@@ -152,8 +166,15 @@ export function RegisterScreen() {
                 autoComplete="name"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
-                iconName={{ ios: 'envelope', android: 'mail_outline', web: 'mail_outline' }}
-                onChangeText={setFullName}
+                error={fieldErrors.name}
+                iconName={{ ios: 'person', android: 'person', web: 'person' }}
+                onChangeText={(value) => {
+                  setFullName(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.name ? { ...current, name: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => emailInputRef.current?.focus()}
                 placeholder="Nome completo"
                 returnKeyType="next"
@@ -167,9 +188,16 @@ export function RegisterScreen() {
                 autoComplete="email"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
+                error={fieldErrors.email}
                 iconName={{ ios: 'envelope', android: 'mail_outline', web: 'mail_outline' }}
                 keyboardType="email-address"
-                onChangeText={setEmail}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.email ? { ...current, email: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => passwordInputRef.current?.focus()}
                 placeholder="E-mail"
                 returnKeyType="next"
@@ -183,8 +211,15 @@ export function RegisterScreen() {
                 autoComplete="new-password"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
+                error={fieldErrors.password}
                 iconName={{ ios: 'lock', android: 'lock', web: 'lock' }}
-                onChangeText={setPassword}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.password ? { ...current, password: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => confirmationInputRef.current?.focus()}
                 placeholder="Senha"
                 returnKeyType="next"
@@ -199,8 +234,15 @@ export function RegisterScreen() {
                 autoComplete="new-password"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
+                error={fieldErrors.confirmPassword}
                 iconName={{ ios: 'lock', android: 'lock', web: 'lock' }}
-                onChangeText={setPasswordConfirmation}
+                onChangeText={(value) => {
+                  setPasswordConfirmation(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.confirmPassword ? { ...current, confirmPassword: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => void handleRegister()}
                 placeholder="Confirmar senha"
                 returnKeyType="done"

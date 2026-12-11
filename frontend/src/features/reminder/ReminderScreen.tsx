@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
+import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { colors, spacing, typography } from '@/theme';
 
@@ -20,8 +22,10 @@ import type { ReminderDraft } from './types';
 export function ReminderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
 
   const [draft, setDraft] = useState<ReminderDraft>(() => createInitialReminderDraft());
+  const [plantError, setPlantError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -39,14 +43,37 @@ export function ReminderScreen() {
     }
 
     if (!draft.plantId) {
-      setErrorMessage('Selecione uma planta para continuar.');
+      const message = 'Selecione uma planta para vincular ao lembrete.';
+      setPlantError(message);
+      setErrorMessage(null);
+      showToast({ type: 'error', message: 'Selecione uma planta para continuar.' });
       return;
     }
 
+    if (
+      draft.recurrence === 'custom' &&
+      (!Number.isFinite(draft.customRecurrence.interval) || draft.customRecurrence.interval < 1)
+    ) {
+      const message = 'Informe um intervalo válido (mínimo de 1) para a recorrência personalizada.';
+      setErrorMessage(message);
+      showToast({ type: 'error', message });
+      return;
+    }
+
+    setPlantError(null);
     setErrorMessage(null);
     setIsSubmitting(true);
-    addSavedReminder(draft);
-    router.replace('/reminders');
+
+    try {
+      addSavedReminder(draft);
+      showToast({ type: 'success', message: 'Lembrete criado com sucesso.' });
+      router.replace('/reminders');
+    } catch {
+      const failureMessage = 'Não foi possível salvar o lembrete. Tente novamente.';
+      setErrorMessage(failureMessage);
+      showToast({ type: 'error', message: failureMessage, durationMs: 4000 });
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -66,7 +93,9 @@ export function ReminderScreen() {
 
         <View style={styles.form}>
           <PlantSelectorField
+            error={plantError}
             onSelectPlant={(plantId) => {
+              setPlantError(null);
               setErrorMessage(null);
               setDraft((current) => ({ ...current, plantId }));
             }}
@@ -105,11 +134,7 @@ export function ReminderScreen() {
             value={draft.notificationsEnabled}
           />
 
-          {errorMessage ? (
-            <Typography accessibilityRole="alert" style={styles.errorText}>
-              {errorMessage}
-            </Typography>
-          ) : null}
+          <FeedbackBanner message={errorMessage} variant="error" />
 
           <View style={styles.actions}>
             <Pressable
@@ -145,12 +170,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     width: '100%',
     gap: 16,
-  },
-  errorText: {
-    color: colors.semantic.statusError,
-    fontFamily: typography.fontFamily.medium,
-    fontSize: typography.fontSize.sm,
-    lineHeight: 16.8,
   },
   actions: {
     minHeight: 104,

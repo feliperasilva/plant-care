@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Typography } from '@/components/ui/Typography';
-import { useAuth } from '@/features/auth/AuthContext';
 import { colors, typography } from '@/theme';
+
+const DEFAULT_SPLASH_DURATION_MS = 1500;
 
 const SPLASH_SYMBOL_SVG = encodeURIComponent(
   '<svg width="58" height="76" viewBox="0 0 58 76" fill="none" xmlns="http://www.w3.org/2000/svg">' +
@@ -16,42 +17,67 @@ const SPLASH_SYMBOL_SVG = encodeURIComponent(
 );
 
 interface SplashScreenProps {
-  autoNavigate?: boolean;
-  delayMs?: number;
+  durationMs?: number;
+  onFinish?: () => void;
+  onReady?: () => void;
 }
 
-export function SplashScreen({ autoNavigate = true, delayMs = 1500 }: SplashScreenProps) {
-  const router = useRouter();
-  const { isAuthenticated, isRestoring } = useAuth();
-  const [minDelayElapsed, setMinDelayElapsed] = useState(false);
+export function SplashScreen({
+  durationMs = DEFAULT_SPLASH_DURATION_MS,
+  onFinish,
+  onReady,
+}: SplashScreenProps) {
+  const hasLaidOutRef = useRef(false);
+  const hasLoadedImageRef = useRef(false);
+  const hasNotifiedReadyRef = useRef(false);
+  const [isReady, setIsReady] = useState(false);
+
+  const notifyReadyIfPossible = useCallback(() => {
+    if (hasNotifiedReadyRef.current || !hasLaidOutRef.current || !hasLoadedImageRef.current) {
+      return;
+    }
+
+    hasNotifiedReadyRef.current = true;
+    setIsReady(true);
+    onReady?.();
+  }, [onReady]);
 
   useEffect(() => {
-    if (!autoNavigate) {
+    if (!isReady || !onFinish) {
       return;
     }
 
     const timer = setTimeout(() => {
-      setMinDelayElapsed(true);
-    }, delayMs);
+      onFinish();
+    }, durationMs);
 
     return () => clearTimeout(timer);
-  }, [autoNavigate, delayMs]);
+  }, [durationMs, isReady, onFinish]);
 
-  useEffect(() => {
-    if (!autoNavigate || !minDelayElapsed || isRestoring) {
-      return;
-    }
+  const handleLayout = useCallback(() => {
+    hasLaidOutRef.current = true;
+    notifyReadyIfPossible();
+  }, [notifyReadyIfPossible]);
 
-    router.replace(isAuthenticated ? '/' : '/login');
-  }, [autoNavigate, isAuthenticated, isRestoring, minDelayElapsed, router]);
+  const handleImageLoadEnd = useCallback(() => {
+    hasLoadedImageRef.current = true;
+    notifyReadyIfPossible();
+  }, [notifyReadyIfPossible]);
 
   return (
-    <View accessible accessibilityLabel="PlantCare" style={styles.screen}>
+    <View
+      accessible
+      accessibilityLabel="PlantCare"
+      onLayout={handleLayout}
+      style={styles.screen}>
+      <StatusBar style="light" />
       <Image
         accessibilityElementsHidden
         contentFit="cover"
+        contentPosition="center"
         importantForAccessibility="no"
-        source={require('@/assets/images/login/login-leaves.png')}
+        onLoadEnd={handleImageLoadEnd}
+        source={require('@/assets/images/splash/splash-background.png')}
         style={styles.backgroundImage}
       />
       <View pointerEvents="none" style={styles.overlay} />
