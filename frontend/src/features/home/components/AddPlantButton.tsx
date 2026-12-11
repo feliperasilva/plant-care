@@ -1,12 +1,19 @@
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
 import { colors, typography } from '@/theme';
 
 export function AddPlantButton() {
+  const router = useRouter();
+
   return (
-    <View style={styles.button}>
+    <Pressable
+      accessibilityLabel="Adicionar planta"
+      accessibilityRole="button"
+      onPress={() => router.push('/add-plant')}
+      style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
       <SymbolView
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -15,7 +22,7 @@ export function AddPlantButton() {
         tintColor={colors.semantic.textInverse}
       />
       <Typography style={styles.label}>Adicionar planta</Typography>
-    </View>
+    </Pressable>
   );
 }
 
@@ -30,6 +37,9 @@ const styles = StyleSheet.create({
     marginTop: 20,
     borderRadius: 14,
     backgroundColor: colors.semantic.actionPrimary,
+  },
+  buttonPressed: {
+    opacity: 0.9,
   },
   label: {
     color: colors.semantic.textInverse,
