@@ -198,3 +198,86 @@ jobs:
             ghcr.io/${{ steps.repo.outputs.owner }}/plant-care-frontend:${{ github.sha }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Build and push nginx image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./nginx
+          file: ./nginx/Dockerfile
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/${{ steps.repo.outputs.owner }}/plant-care-nginx:latest
+            ghcr.io/${{ steps.repo.outputs.owner }}/plant-care-nginx:${{ github.sha }}
+          cache-from: type=gha,scope=nginx
+          cache-to: type=gha,mode=max,scope=nginx
+
+  deploy:
+    name: Deploy to Railway
+    needs: [build-and-push]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RAILWAY_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Redeploy services on Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          railway redeploy --service backend -y
+          railway redeploy --service frontend -y
+          railway redeploy --service nginx -y
+
+  post-deploy-test:
+    name: Post-Deploy Smoke Test
+    needs: [deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RAILWAY_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wait for rollout and verify HTTPS + /api/health
+        env:
+          DEPLOY_URL: ${{ vars.RAILWAY_PUBLIC_URL }}
+        run: |
+          if [ -z "$DEPLOY_URL" ]; then
+            echo "RAILWAY_PUBLIC_URL variable is not set."
+            exit 1
+          fi
+
+          # Strip trailing slash if present
+          BASE_URL="${DEPLOY_URL%/}"
+          HTTP_URL="${BASE_URL/https:\/\//http://}"
+
+          echo "Checking HTTP -> HTTPS redirect on $HTTP_URL..."
+          REDIRECT_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$HTTP_URL/api/health")
+          echo "HTTP redirect status: $REDIRECT_STATUS"
+          if [ "$REDIRECT_STATUS" != "301" ] && [ "$REDIRECT_STATUS" != "308" ]; then
+            echo "Expected 301 or 308 redirect from HTTP to HTTPS, got $REDIRECT_STATUS"
+            exit 1
+          fi
+
+          echo "Waiting for HTTPS /api/health on $BASE_URL..."
+          for i in $(seq 1 18); do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" "$BASE_URL/api/health" || echo "000")
+            if [ "$STATUS" = "200" ]; then
+              echo "Healthcheck passed:"
+              cat /tmp/health.json
+              break
+            fi
+            echo "Attempt $i/18 returned $STATUS, retrying in 10s..."
+            sleep 10
+          done
+
+          if [ "$STATUS" != "200" ]; then
+            echo "Healthcheck failed after retries (last status: $STATUS)"
+            exit 1
+          fi
+
+          echo "Checking frontend root on $BASE_URL..."
+          FRONT_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/")
+          echo "Frontend status: $FRONT_STATUS"
+          if [ "$FRONT_STATUS" != "200" ]; then
+            echo "Frontend check failed with status $FRONT_STATUS"
+            exit 1
+          fi
