@@ -1,47 +1,60 @@
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
 import { colors, radius, typography } from '@/theme';
 
+export type BottomNavTabId = 'home' | 'plants' | 'explore' | 'weather' | 'profile';
+
 type HomeBottomNavigationProps = {
   bottomInset: number;
+  activeTab?: BottomNavTabId;
 };
 
 const tabs = [
   {
+    id: 'home' as const,
     label: 'Início',
+    route: '/' as const,
     name: { ios: 'house.fill', android: 'home', web: 'home' },
     iconSize: 21,
-    selected: true,
   },
   {
+    id: 'plants' as const,
     label: 'Minhas plantas',
+    route: '/plants' as const,
     name: { ios: 'leaf.fill', android: 'eco', web: 'eco' },
     iconSize: 21,
-    selected: false,
   },
   {
+    id: 'explore' as const,
     label: 'Explorar',
+    route: null,
     name: { ios: 'safari', android: 'explore', web: 'explore' },
     iconSize: 24,
-    selected: false,
   },
   {
+    id: 'weather' as const,
     label: 'Clima',
+    route: null,
     name: { ios: 'cloud.sun.fill', android: 'partly_cloudy_day', web: 'partly_cloudy_day' },
     iconSize: 21,
-    selected: false,
   },
   {
+    id: 'profile' as const,
     label: 'Perfil',
+    route: null,
     name: { ios: 'person.crop.circle.fill', android: 'person', web: 'person' },
     iconSize: 21,
-    selected: false,
   },
 ] as const;
 
-export function HomeBottomNavigation({ bottomInset }: HomeBottomNavigationProps) {
+export function HomeBottomNavigation({
+  bottomInset,
+  activeTab = 'home',
+}: HomeBottomNavigationProps) {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const labelFontSize =
     typography.fontSize.xs * (width < 340 ? 0.85 : width < 390 ? 0.9 : 1);
@@ -57,21 +70,26 @@ export function HomeBottomNavigation({ bottomInset }: HomeBottomNavigationProps)
         },
       ]}>
       {tabs.map((tab) => {
-        const tintColor = tab.selected ? colors.green[600] : colors.neutral.gray600;
+        const isSelected = tab.id === activeTab;
+        const tintColor = isSelected ? colors.green[600] : colors.neutral.gray600;
 
         return (
-          <View
+          <Pressable
             key={tab.label}
-            accessible
             accessibilityLabel={tab.label}
             accessibilityRole="tab"
-            accessibilityState={{ selected: tab.selected }}
-            aria-selected={tab.selected}
+            accessibilityState={{ selected: isSelected }}
+            aria-selected={isSelected}
+            onPress={() => {
+              if (tab.route && !isSelected) {
+                router.navigate(tab.route);
+              }
+            }}
             style={styles.tab}>
             <View
               style={[
                 styles.iconContainer,
-                tab.selected && styles.selectedIconContainer,
+                isSelected && styles.selectedIconContainer,
               ]}>
               <SymbolView name={tab.name} size={tab.iconSize} tintColor={tintColor} />
             </View>
@@ -86,7 +104,7 @@ export function HomeBottomNavigation({ bottomInset }: HomeBottomNavigationProps)
               ]}>
               {tab.label}
             </Typography>
-          </View>
+          </Pressable>
         );
       })}
     </View>
