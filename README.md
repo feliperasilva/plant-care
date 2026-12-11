@@ -254,6 +254,10 @@ O pipeline está definido em [.github/workflows/ci-cd.yml](file:///wsl.localhost
    - *Problema:* tentativa de conexão usando `mysql.railway.internal` (DNS privado acessível apenas dentro do Railway) a partir da máquina local.
    - *Solução:* habilitado temporariamente o acesso público no MySQL do Railway para rodar as migrations via `MYSQL_PUBLIC_URL`, mantendo `MYSQL_URL` (rede privada) para o `backend`.
 
+5. **Status `504` no `Post-Deploy Smoke Test` ao checar a raiz do frontend (`/`):**
+   - *Problema:* no pipeline pós-deploy, a verificação de `/api/health` possuía retries, mas a checagem de `/` executava uma única requisição logo em seguida, falhando com `504` enquanto o container do `frontend` ainda finalizava o rollout no Railway.
+   - *Solução:* adicionado `sleep 20` antes do redeploy do `nginx` no job `deploy` e reutilizada a função de retry (`wait_for_200`, até 18 tentativas a cada 10s) também para a verificação do frontend em [.github/workflows/ci-cd.yml](file:///wsl.localhost/Ubuntu-26.04/home/felipe_romero/plant-care/.github/workflows/ci-cd.yml).
+
 ---
 
 ## 16. Custos e Limpeza
