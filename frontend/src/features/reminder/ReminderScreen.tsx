@@ -1,11 +1,19 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
+import { toApiError } from '@/services/api/errors';
+import { scheduleReminderNotification } from '@/services/notifications/reminderNotifications';
+import {
+  createPlantCareSchedule,
+  listPlants,
+  type CareLogType,
+  type CareRecurrenceType,
+} from '@/services/plants/plantsApi';
 import { colors, spacing, typography } from '@/theme';
 
 import { CareTypeGroup } from './components/CareTypeGroup';
@@ -15,19 +23,92 @@ import { PlantSelectorField } from './components/PlantSelectorField';
 import { RecurrenceSection } from './components/RecurrenceSection';
 import { ReminderHeader } from './components/ReminderHeader';
 import { ReminderIntro } from './components/ReminderIntro';
-import { createInitialReminderDraft, PLANT_OPTIONS } from './data/reminderOptions';
+import { createInitialReminderDraft } from './data/reminderOptions';
 import { addSavedReminder } from './data/reminderStore';
-import type { ReminderDraft } from './types';
+import type { CareType, PlantOption, RecurrenceType, ReminderDraft } from './types';
+
+function mapCareTypeToApi(careType: CareType): CareLogType {
+  switch (careType) {
+    case 'water':
+      return 'WATERING';
+    case 'fertilize':
+      return 'FERTILIZING';
+    case 'prune':
+      return 'PRUNING';
+  }
+}
+
+function mapRecurrenceToApi(recurrence: RecurrenceType): CareRecurrenceType {
+  switch (recurrence) {
+    case 'none':
+      return 'NONE';
+    case 'daily':
+      return 'DAILY';
+    case 'weekly':
+      return 'WEEKLY';
+    case 'custom':
+      return 'CUSTOM_DAYS';
+  }
+}
+
+function buildScheduledDate(draft: ReminderDraft): Date {
+  const scheduled = new Date(draft.date);
+  scheduled.setHours(draft.timeHour, draft.timeMinute, 0, 0);
+  return scheduled;
+}
 
 export function ReminderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
+  const params = useLocalSearchParams<{ plantId?: string }>();
+  const initialPlantId = typeof params.plantId === 'string' ? params.plantId : undefined;
 
-  const [draft, setDraft] = useState<ReminderDraft>(() => createInitialReminderDraft());
+  const [plants, setPlants] = useState<PlantOption[]>([]);
+  const [isLoadingPlants, setIsLoadingPlants] = useState(true);
+  const [draft, setDraft] = useState<ReminderDraft>(() =>
+    createInitialReminderDraft(initialPlantId)
+  );
   const [plantError, setPlantError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const loadPlants = useCallback(async () => {
+    setIsLoadingPlants(true);
+    try {
+      const response = await listPlants({ page: 1, limit: 50 });
+      const mapped: PlantOption[] = response.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        species: item.species ?? '',
+      }));
+      setPlants(mapped);
+      setDraft((current) => {
+        if (mapped.length === 0) {
+          return { ...current, plantId: '' };
+        }
+        if (initialPlantId && mapped.some((plant) => plant.id === initialPlantId)) {
+          return { ...current, plantId: initialPlantId };
+        }
+        if (mapped.some((plant) => plant.id === current.plantId)) {
+          return current;
+        }
+        return { ...current, plantId: mapped[0].id };
+      });
+    } catch (error) {
+      setErrorMessage(
+        toApiError(error, 'Não foi possível carregar suas plantas para o lembrete.').message
+      );
+    } finally {
+      setIsLoadingPlants(false);
+    }
+  }, [initialPlantId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPlants();
+    }, [loadPlants])
+  );
 
   const navigateHome = () => {
     if (router.canGoBack()) {
@@ -37,16 +118,19 @@ export function ReminderScreen() {
     router.navigate('/');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (isSubmitting) {
       return;
     }
 
     if (!draft.plantId) {
-      const message = 'Selecione uma planta para vincular ao lembrete.';
+      const message =
+        plants.length === 0
+          ? 'Cadastre uma planta antes de definir um lembrete.'
+          : 'Selecione uma planta para vincular ao lembrete.';
       setPlantError(message);
       setErrorMessage(null);
-      showToast({ type: 'error', message: 'Selecione uma planta para continuar.' });
+      showToast({ type: 'error', message });
       return;
     }
 
@@ -64,12 +148,72 @@ export function ReminderScreen() {
     setErrorMessage(null);
     setIsSubmitting(true);
 
+    const selectedPlant = plants.find((plant) => plant.id === draft.plantId);
+    const scheduledAt = buildScheduledDate(draft);
+    const recurrenceType = mapRecurrenceToApi(draft.recurrence);
+    const recurrenceIntervalDays =
+      draft.recurrence === 'custom'
+        ? draft.customRecurrence.unit === 'weeks'
+          ? Math.max(1, draft.customRecurrence.interval) * 7
+          : Math.max(1, draft.customRecurrence.interval)
+        : null;
+
     try {
-      addSavedReminder(draft);
-      showToast({ type: 'success', message: 'Lembrete criado com sucesso.' });
+      const schedule = await createPlantCareSchedule(draft.plantId, {
+        type: mapCareTypeToApi(draft.careType),
+        scheduledAt: scheduledAt.toISOString(),
+        recurrenceType,
+        recurrenceIntervalDays,
+      });
+
+      let notificationId: string | null = null;
+      let notificationError: string | null = null;
+      if (draft.notificationsEnabled) {
+        try {
+          notificationId = await scheduleReminderNotification({
+            plantName: selectedPlant?.name ?? 'sua planta',
+            careType: draft.careType,
+            scheduledAt,
+            recurrence: draft.recurrence,
+            customRecurrence: draft.customRecurrence,
+          });
+        } catch (error) {
+          notificationId = null;
+          notificationError =
+            error instanceof Error ? error.message : 'Falha ao agendar notificação local.';
+          console.warn('Failed to schedule local notification:', error);
+        }
+      }
+
+      addSavedReminder(draft, {
+        plantName: selectedPlant?.name ?? 'Planta',
+        scheduleId: schedule.id,
+        notificationId,
+      });
+
+      if (notificationError) {
+        showToast({
+          type: 'info',
+          message: `Lembrete salvo, mas não foi possível agendar a notificação: ${notificationError}`,
+          durationMs: 4500,
+        });
+      } else if (draft.notificationsEnabled && !notificationId) {
+        showToast({
+          type: 'info',
+          message:
+            'Lembrete salvo! Permita notificações nas configurações do navegador ou dispositivo para receber alertas.',
+          durationMs: 4500,
+        });
+      } else {
+        showToast({ type: 'success', message: 'Lembrete criado com sucesso.' });
+      }
+
       router.replace('/reminders');
-    } catch {
-      const failureMessage = 'Não foi possível salvar o lembrete. Tente novamente.';
+    } catch (error) {
+      const failureMessage = toApiError(
+        error,
+        'Não foi possível salvar o lembrete. Tente novamente.'
+      ).message;
       setErrorMessage(failureMessage);
       showToast({ type: 'error', message: failureMessage, durationMs: 4000 });
       setIsSubmitting(false);
@@ -99,7 +243,7 @@ export function ReminderScreen() {
               setErrorMessage(null);
               setDraft((current) => ({ ...current, plantId }));
             }}
-            plants={PLANT_OPTIONS}
+            plants={plants}
             selectedPlantId={draft.plantId}
           />
 
@@ -139,11 +283,18 @@ export function ReminderScreen() {
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: isSubmitting }}
-              disabled={isSubmitting}
-              onPress={handleSave}
+              accessibilityState={{
+                busy: isSubmitting || isLoadingPlants,
+                disabled: isSubmitting || isLoadingPlants,
+              }}
+              disabled={isSubmitting || isLoadingPlants}
+              onPress={() => void handleSave()}
               style={styles.saveButton}>
-              <Typography style={styles.saveText}>Salvar lembrete</Typography>
+              {isSubmitting || isLoadingPlants ? (
+                <ActivityIndicator color={colors.semantic.textInverse} size="small" />
+              ) : (
+                <Typography style={styles.saveText}>Salvar lembrete</Typography>
+              )}
             </Pressable>
             <Pressable
               accessibilityRole="button"

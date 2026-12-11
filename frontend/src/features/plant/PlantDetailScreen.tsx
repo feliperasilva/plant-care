@@ -510,7 +510,9 @@ export function PlantDetailScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/reminder')}
+                onPress={() =>
+                  router.push({ pathname: '/reminder', params: { plantId: plant.id } })
+                }
                 style={({ pressed }) => [
                   styles.secondaryButton,
                   pressed && styles.buttonPressed,

@@ -5,6 +5,8 @@ import type { CareType, CustomRecurrenceConfig, RecurrenceType, ReminderDraft } 
 
 export interface SavedReminder {
   id: string;
+  scheduleId?: string;
+  notificationId?: string | null;
   plantId: string;
   plantName: string;
   careType: CareType;
@@ -21,29 +23,7 @@ type Listener = () => void;
 
 const listeners = new Set<Listener>();
 
-function createInitialSeedReminders(): SavedReminder[] {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-
-  return [
-    {
-      id: 'seed-1',
-      plantId: 'monstera',
-      plantName: 'Costela-de-adão',
-      careType: 'water',
-      dateIso: tomorrow.toISOString(),
-      timeHour: 8,
-      timeMinute: 0,
-      recurrence: 'weekly',
-      customRecurrence: { interval: 3, unit: 'days' },
-      notificationsEnabled: true,
-      createdAt: new Date().toISOString(),
-    },
-  ];
-}
-
-let reminders: SavedReminder[] = createInitialSeedReminders();
+let reminders: SavedReminder[] = [];
 
 function emitChange() {
   listeners.forEach((listener) => listener());
@@ -60,12 +40,21 @@ function getSnapshot(): SavedReminder[] {
   return reminders;
 }
 
-export function addSavedReminder(draft: ReminderDraft): SavedReminder {
-  const plant = PLANT_OPTIONS.find((item) => item.id === draft.plantId);
+export function addSavedReminder(
+  draft: ReminderDraft,
+  meta?: {
+    plantName?: string;
+    scheduleId?: string;
+    notificationId?: string | null;
+  }
+): SavedReminder {
+  const fallbackPlant = PLANT_OPTIONS.find((item) => item.id === draft.plantId);
   const newReminder: SavedReminder = {
-    id: `rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: meta?.scheduleId ?? `rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    scheduleId: meta?.scheduleId,
+    notificationId: meta?.notificationId ?? null,
     plantId: draft.plantId,
-    plantName: plant?.name ?? 'Planta',
+    plantName: meta?.plantName ?? fallbackPlant?.name ?? 'Planta',
     careType: draft.careType,
     dateIso: draft.date.toISOString(),
     timeHour: draft.timeHour,
@@ -76,9 +65,38 @@ export function addSavedReminder(draft: ReminderDraft): SavedReminder {
     createdAt: new Date().toISOString(),
   };
 
-  reminders = [newReminder, ...reminders];
+  reminders = [newReminder, ...reminders.filter((item) => item.id !== newReminder.id)];
   emitChange();
   return newReminder;
+}
+
+export function syncRemindersFromBackend(incoming: SavedReminder[]): void {
+  const previousById = new Map(reminders.map((item) => [item.id, item]));
+  reminders = incoming.map((item) => {
+    const previous = previousById.get(item.id);
+    if (!previous) {
+      return item;
+    }
+    return {
+      ...item,
+      notificationId: previous.notificationId ?? item.notificationId,
+      notificationsEnabled: previous.notificationsEnabled,
+    };
+  });
+  emitChange();
+}
+
+export function setReminderNotificationState(
+  reminderId: string,
+  notificationsEnabled: boolean,
+  notificationId: string | null
+): void {
+  reminders = reminders.map((item) =>
+    item.id === reminderId
+      ? { ...item, notificationsEnabled, notificationId }
+      : item
+  );
+  emitChange();
 }
 
 export function toggleReminderNotification(reminderId: string): void {

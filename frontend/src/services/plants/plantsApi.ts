@@ -90,8 +90,10 @@ export interface CareScheduleDto {
   type: CareLogType;
   scheduledAt: string;
   recurrenceType: string;
+  recurrenceIntervalDays?: number | null;
   status: CareScheduleStatus;
   notes: string | null;
+  createdAt?: string;
 }
 
 export interface PaginatedCareSchedulesResponse {
@@ -136,6 +138,39 @@ export async function listPlantCareSchedules(
     return Array.isArray(response.data?.items) ? response.data.items : [];
   } catch (error) {
     throw toApiError(error, 'Não foi possível carregar os próximos cuidados.');
+  }
+}
+
+export type CareRecurrenceType = 'NONE' | 'DAILY' | 'WEEKLY' | 'CUSTOM_DAYS';
+
+export interface CreateCareSchedulePayload {
+  type: CareLogType;
+  scheduledAt: string;
+  recurrenceType: CareRecurrenceType;
+  recurrenceIntervalDays?: number | null;
+  notes?: string | null;
+}
+
+export async function createPlantCareSchedule(
+  plantId: string,
+  payload: CreateCareSchedulePayload
+): Promise<CareScheduleDto> {
+  try {
+    const response = await apiClient.post<CareScheduleDto>(
+      `/plants/${plantId}/care-schedules`,
+      payload
+    );
+    return response.data;
+  } catch (error) {
+    throw toApiError(error, 'Não foi possível criar o lembrete. Tente novamente.');
+  }
+}
+
+export async function deleteCareSchedule(scheduleId: string): Promise<void> {
+  try {
+    await apiClient.delete(`/care-schedules/${scheduleId}`);
+  } catch (error) {
+    throw toApiError(error, 'Não foi possível remover o lembrete. Tente novamente.');
   }
 }
 

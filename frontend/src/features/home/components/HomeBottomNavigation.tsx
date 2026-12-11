@@ -37,7 +37,7 @@ const tabs = [
   {
     id: 'weather' as const,
     label: 'Clima',
-    route: null,
+    route: '/weather' as const,
     name: { ios: 'cloud.sun.fill', android: 'partly_cloudy_day', web: 'partly_cloudy_day' },
     iconSize: 21,
   },
