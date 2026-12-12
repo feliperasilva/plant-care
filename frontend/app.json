@@ -29,7 +29,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#123326",
+          "backgroundColor": "#E8F5EE",
           "image": "./assets/images/brand/plantcare-symbol.png",
           "imageWidth": 96,
           "resizeMode": "contain"

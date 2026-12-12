@@ -78,7 +78,7 @@ function mapHomeResponseToView(response: HomeResponseDto): HomeViewData {
 
   const weatherCondition = response.weather.available
     ? (response.weather.condition ?? 'Previsão disponível')
-    : (response.weather.message ?? 'Clima indisponível no momento');
+    : 'Permita o acesso à localização para ver o clima da sua região.';
 
   return {
     greetingName: response.greeting.userName.trim() || 'Visitante',
@@ -94,12 +94,10 @@ function mapHomeResponseToView(response: HomeResponseDto): HomeViewData {
         }
       : null,
     weather: {
-      title: response.weather.locationLabel
-        ? `Clima em ${response.weather.locationLabel}`
-        : 'Clima de hoje',
+      title: response.weather.available ? 'Clima hoje' : 'Clima da sua região',
       temperatureLabel: weatherTemperature,
       conditionLabel: weatherCondition,
-      forecastLabel: response.weather.forecastAvailable ? 'Ver previsão' : 'Atualizar local',
+      forecastLabel: response.weather.available ? 'Ver previsão' : 'Ativar local',
     },
   };
 }
@@ -109,7 +107,7 @@ async function fetchHomeWithDeviceLocation(): Promise<HomeResponseDto> {
   const response = await fetchHomeRequest(
     deviceLocation.coords
       ? { lat: deviceLocation.coords.lat, lon: deviceLocation.coords.lon }
-      : { city: 'Igarassu, PE' }
+      : undefined
   );
 
   if (response.weather.available && !response.weather.locationLabel && deviceLocation.label) {

@@ -1,20 +1,25 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useFonts } from 'expo-font';
 import { DefaultTheme, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeOut } from 'react-native-reanimated';
 
 import AppTabs from '@/components/app-tabs';
 import { ToastProvider } from '@/components/ui/ToastContext';
 import { AuthProvider } from '@/features/auth/AuthContext';
+import { hasCompletedOnboarding } from '@/features/onboarding/onboardingStorage';
 import { SplashScreen as PlantCareSplash } from '@/features/splash/SplashScreen';
 import { colors, spacing, typography } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
-SplashScreen.setOptions({
-  duration: 300,
-  fade: true,
-});
+if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
+  SplashScreen.setOptions({
+    duration: 300,
+    fade: true,
+  });
+}
 
 const FONT_ASSETS = {
   [typography.fontFamily.regular]: require('@/assets/fonts/Inter_400Regular.ttf'),
@@ -38,11 +43,32 @@ function FontLoadingError() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+  const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
   const [isSplashDone, setIsSplashDone] = useState(false);
   const [isSplashOverlayVisible, setIsSplashOverlayVisible] = useState(true);
-  const hasNavigatedToLoginRef = useRef(false);
+  const hasNavigatedRef = useRef(false);
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    let isMounted = true;
+    hasCompletedOnboarding()
+      .then((completed) => {
+        if (isMounted) {
+          setHasSeenOnboarding(completed);
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setOnboardingChecked(true);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!fontError) {
@@ -65,17 +91,19 @@ export default function RootLayout() {
     setIsSplashDone(true);
   }, []);
 
+  const initialRoute = hasSeenOnboarding ? '/login' : '/onboarding';
+
   useEffect(() => {
-    if (!isSplashDone || hasNavigatedToLoginRef.current) {
+    if (!isSplashDone || !onboardingChecked || hasNavigatedRef.current) {
       return;
     }
 
-    hasNavigatedToLoginRef.current = true;
-    router.replace('/login');
-  }, [isSplashDone, router]);
+    hasNavigatedRef.current = true;
+    router.replace(initialRoute);
+  }, [initialRoute, isSplashDone, onboardingChecked, router]);
 
   useEffect(() => {
-    if (!isSplashDone || !isSplashOverlayVisible || pathname !== '/login') {
+    if (!isSplashDone || !onboardingChecked || !isSplashOverlayVisible || pathname !== initialRoute) {
       return;
     }
 
@@ -84,7 +112,7 @@ export default function RootLayout() {
     });
 
     return () => cancelAnimationFrame(frameId);
-  }, [isSplashDone, isSplashOverlayVisible, pathname]);
+  }, [initialRoute, isSplashDone, isSplashOverlayVisible, onboardingChecked, pathname]);
 
   if (fontError) {
     return <FontLoadingError />;
@@ -99,11 +127,11 @@ export default function RootLayout() {
       <ToastProvider>
         <AuthProvider>
           <View style={styles.rootContainer}>
-            {isSplashDone ? <AppTabs /> : null}
+            {isSplashDone && onboardingChecked ? <AppTabs /> : null}
             {isSplashOverlayVisible ? (
-              <View style={styles.splashContainer}>
+              <Animated.View exiting={FadeOut.duration(300)} style={styles.splashContainer}>
                 <PlantCareSplash onFinish={handleSplashFinish} onReady={handleSplashReady} />
-              </View>
+              </Animated.View>
             ) : null}
           </View>
         </AuthProvider>

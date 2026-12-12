@@ -127,14 +127,15 @@ export function MyPlantsScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(44, insets.top),
-            paddingBottom: spacing.lg,
-          },
-        ]}
+      <View style={styles.bodyContainer}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: Math.max(44, insets.top),
+              paddingBottom: 88,
+            },
+          ]}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -315,22 +316,25 @@ export function MyPlantsScreen() {
             })}
           </View>
         )}
+        </ScrollView>
 
-        <Pressable
-          accessibilityLabel="Adicionar planta"
-          accessibilityRole="button"
-          onPress={() => router.push('/add-plant')}
-          style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}>
-          <SymbolView
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            name={{ ios: 'plus', android: 'add', web: 'add' }}
-            size={20}
-            tintColor={colors.semantic.textInverse}
-          />
-          <Typography style={styles.addButtonText}>Adicionar planta</Typography>
-        </Pressable>
-      </ScrollView>
+        <View pointerEvents="box-none" style={styles.floatingAction}>
+          <Pressable
+            accessibilityLabel="Adicionar planta"
+            accessibilityRole="button"
+            onPress={() => router.push('/add-plant')}
+            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}>
+            <SymbolView
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              name={{ ios: 'plus', android: 'add', web: 'add' }}
+              size={20}
+              tintColor={colors.semantic.textInverse}
+            />
+            <Typography style={styles.addButtonText}>Adicionar planta</Typography>
+          </Pressable>
+        </View>
+      </View>
 
       <HomeBottomNavigation activeTab="plants" bottomInset={insets.bottom} />
     </View>
@@ -341,6 +345,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
+  },
+  bodyContainer: {
+    flex: 1,
+    position: 'relative',
   },
   content: {
     paddingHorizontal: spacing.lg,
@@ -550,8 +558,14 @@ const styles = StyleSheet.create({
     lineHeight: 16.8,
     letterSpacing: 0,
   },
+  floatingAction: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: spacing.md,
+    zIndex: 20,
+  },
   addButton: {
-    marginTop: 20,
     minHeight: 52,
     borderRadius: 14,
     backgroundColor: colors.semantic.actionPrimary,
@@ -560,6 +574,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 16,
+    shadowColor: colors.neutral.gray900,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 6,
   },
   addButtonPressed: {
     opacity: 0.9,
