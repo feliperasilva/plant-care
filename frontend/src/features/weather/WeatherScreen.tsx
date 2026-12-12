@@ -12,8 +12,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
+import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { HomeBottomNavigation } from '@/features/home/components/HomeBottomNavigation';
+import { toApiError } from '@/services/api/errors';
+import { getDeviceWeatherLocation } from '@/services/location/deviceLocation';
 import {
   getWeatherForecast,
   type DailyForecastDto,
@@ -21,7 +25,11 @@ import {
 } from '@/services/weather/weatherApi';
 import { colors, radius, spacing, typography } from '@/theme';
 
+const DEVICE_LOCATION_OPTION = 'Usar localização atual';
+const FALLBACK_CITY = 'Igarassu, PE';
+
 const PRESET_CITIES = [
+  DEVICE_LOCATION_OPTION,
   'Igarassu, PE',
   'Recife, PE',
   'São Paulo, SP',
@@ -174,40 +182,84 @@ function formatDailyItem(item: DailyForecastDto) {
 export function WeatherScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const { width } = useWindowDimensions();
   const isCompact = width < 380;
 
-  const [selectedCity, setSelectedCity] = useState<string>('Igarassu, PE');
+  const [selectedOption, setSelectedOption] = useState<string>(DEVICE_LOCATION_OPTION);
+  const [resolvedLocationLabel, setResolvedLocationLabel] = useState<string>('Minha localização');
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [forecast, setForecast] = useState<WeatherForecastDto | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadWeather = useCallback(
-    async (city: string, mode: 'initial' | 'refresh' = 'initial') => {
+    async (option: string, mode: 'initial' | 'refresh' = 'initial') => {
       if (mode === 'refresh') {
         setIsRefreshing(true);
       } else {
         setIsLoading(true);
       }
+      setErrorMessage(null);
 
       try {
-        const result = await getWeatherForecast({ city, days: 6 });
+        let result: WeatherForecastDto;
+
+        if (option === DEVICE_LOCATION_OPTION) {
+          const deviceLocation = await getDeviceWeatherLocation();
+          if (deviceLocation.coords) {
+            result = await getWeatherForecast({
+              lat: deviceLocation.coords.lat,
+              lon: deviceLocation.coords.lon,
+              days: 6,
+            });
+
+            if (result.available) {
+              setResolvedLocationLabel(
+                deviceLocation.label ?? result.locationLabel ?? 'Minha localização'
+              );
+            } else {
+              // Fallback to default city if user disabled location in profile preferences.
+              result = await getWeatherForecast({ city: FALLBACK_CITY, days: 6 });
+              setResolvedLocationLabel(FALLBACK_CITY);
+            }
+          } else {
+            if (deviceLocation.permissionDenied) {
+              showToast({
+                type: 'info',
+                message: 'Permissão de localização negada. Exibindo previsão padrão.',
+              });
+            }
+            result = await getWeatherForecast({ city: FALLBACK_CITY, days: 6 });
+            setResolvedLocationLabel(FALLBACK_CITY);
+          }
+        } else {
+          setResolvedLocationLabel(option);
+          result = await getWeatherForecast({ city: option, days: 6 });
+        }
+
         setForecast(result);
-      } catch {
+        if (!result.available && result.message) {
+          setErrorMessage(result.message);
+        }
+      } catch (error) {
         setForecast(null);
+        setErrorMessage(
+          toApiError(error, 'Não foi possível carregar a previsão do tempo.').message
+        );
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    []
+    [showToast]
   );
 
   useFocusEffect(
     useCallback(() => {
-      void loadWeather(selectedCity, 'initial');
-    }, [loadWeather, selectedCity])
+      void loadWeather(selectedOption, 'initial');
+    }, [loadWeather, selectedOption])
   );
 
   const handleBack = () => {
@@ -219,7 +271,7 @@ export function WeatherScreen() {
   };
 
   const handleSelectCity = (city: string) => {
-    setSelectedCity(city);
+    setSelectedOption(city);
     setIsLocationOpen(false);
   };
 
@@ -244,7 +296,10 @@ export function WeatherScreen() {
 
   const dailyList =
     isApiAvailable && forecast && forecast.daily.length > 0
-      ? forecast.daily.slice(0, 5).map(formatDailyItem)
+      ? (forecast.daily.length > 1
+          ? forecast.daily.slice(1, 6)
+          : forecast.daily.slice(0, 5)
+        ).map(formatDailyItem)
       : FALLBACK_DAILY_ITEMS;
 
   const careTip =
@@ -268,7 +323,7 @@ export function WeatherScreen() {
         refreshControl={
           <RefreshControl
             colors={[colors.semantic.actionPrimary]}
-            onRefresh={() => void loadWeather(selectedCity, 'refresh')}
+            onRefresh={() => void loadWeather(selectedOption, 'refresh')}
             refreshing={isRefreshing}
             tintColor={colors.semantic.actionPrimary}
           />
@@ -299,7 +354,7 @@ export function WeatherScreen() {
 
         <View style={styles.locationWrapper}>
           <Pressable
-            accessibilityLabel={`Cidade selecionada: ${selectedCity}`}
+            accessibilityLabel={`Localização selecionada: ${resolvedLocationLabel}`}
             accessibilityRole="button"
             accessibilityState={{ expanded: isLocationOpen }}
             onPress={() => setIsLocationOpen((current) => !current)}
@@ -312,7 +367,7 @@ export function WeatherScreen() {
               tintColor={colors.semantic.actionPrimary}
             />
             <Typography numberOfLines={1} style={styles.locationText}>
-              {selectedCity}
+              {resolvedLocationLabel}
             </Typography>
             <SymbolView
               accessibilityElementsHidden
@@ -330,7 +385,7 @@ export function WeatherScreen() {
           {isLocationOpen ? (
             <View style={styles.locationDropdown}>
               {PRESET_CITIES.map((city, index) => {
-                const isSelected = city === selectedCity;
+                const isSelected = city === selectedOption;
                 return (
                   <Pressable
                     key={city}
@@ -370,6 +425,8 @@ export function WeatherScreen() {
             <Typography style={styles.loadingText}>Atualizando previsão...</Typography>
           </View>
         ) : null}
+
+        <FeedbackBanner message={errorMessage} variant="error" />
 
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>

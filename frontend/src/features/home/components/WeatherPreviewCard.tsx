@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
@@ -12,36 +13,40 @@ type WeatherPreviewCardProps = {
 };
 
 export function WeatherPreviewCard({ weather }: WeatherPreviewCardProps) {
+  const router = useRouter();
+
   return (
-    <Card style={styles.card}>
-      <SymbolView
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        name={{
-          ios: 'cloud.sun.fill',
-          android: 'partly_cloudy_day',
-          web: 'partly_cloudy_day',
-        }}
-        size={32}
-        tintColor={colors.green[600]}
-      />
+    <Pressable accessibilityRole="button" onPress={() => router.push('/weather')}>
+      <Card style={styles.card}>
+        <SymbolView
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          name={{
+            ios: 'cloud.sun.fill',
+            android: 'partly_cloudy_day',
+            web: 'partly_cloudy_day',
+          }}
+          size={32}
+          tintColor={colors.green[600]}
+        />
 
-      <View style={styles.weatherDetails}>
-        <Typography style={styles.title}>{weather.title}</Typography>
-        <Typography style={styles.condition}>
-          {weather.temperatureLabel} · {weather.conditionLabel}
-        </Typography>
-        <Typography style={styles.forecast}>{weather.forecastLabel}</Typography>
-      </View>
+        <View style={styles.weatherDetails}>
+          <Typography style={styles.title}>{weather.title}</Typography>
+          <Typography style={styles.condition}>
+            {weather.temperatureLabel} · {weather.conditionLabel}
+          </Typography>
+          <Typography style={styles.forecast}>{weather.forecastLabel}</Typography>
+        </View>
 
-      <SymbolView
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-        size={18}
-        tintColor={colors.green[600]}
-      />
-    </Card>
+        <SymbolView
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+          size={18}
+          tintColor={colors.green[600]}
+        />
+      </Card>
+    </Pressable>
   );
 }
 

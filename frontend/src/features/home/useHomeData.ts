@@ -8,6 +8,7 @@ import {
   type HomeCareItemDto,
   type HomeResponseDto,
 } from '@/services/home/homeApi';
+import { getDeviceWeatherLocation } from '@/services/location/deviceLocation';
 
 import type {
   CareTaskDemo,
@@ -103,6 +104,27 @@ function mapHomeResponseToView(response: HomeResponseDto): HomeViewData {
   };
 }
 
+async function fetchHomeWithDeviceLocation(): Promise<HomeResponseDto> {
+  const deviceLocation = await getDeviceWeatherLocation();
+  const response = await fetchHomeRequest(
+    deviceLocation.coords
+      ? { lat: deviceLocation.coords.lat, lon: deviceLocation.coords.lon }
+      : { city: 'Igarassu, PE' }
+  );
+
+  if (response.weather.available && !response.weather.locationLabel && deviceLocation.label) {
+    return {
+      ...response,
+      weather: {
+        ...response.weather,
+        locationLabel: deviceLocation.label,
+      },
+    };
+  }
+
+  return response;
+}
+
 export function useHomeData() {
   const { isAuthenticated, isRestoring } = useAuth();
   const [rawData, setRawData] = useState<HomeResponseDto | null>(null);
@@ -119,7 +141,7 @@ export function useHomeData() {
     setErrorMessage(null);
 
     try {
-      const response = await fetchHomeRequest();
+      const response = await fetchHomeWithDeviceLocation();
       setRawData(response);
     } catch (error) {
       setErrorMessage(toApiError(error).message);
@@ -138,7 +160,7 @@ export function useHomeData() {
 
     async function fetchInitial() {
       try {
-        const response = await fetchHomeRequest();
+        const response = await fetchHomeWithDeviceLocation();
         if (!isCancelled) {
           setRawData(response);
           setErrorMessage(null);
