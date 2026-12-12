@@ -36,13 +36,20 @@ export interface WeatherForecastDto {
 }
 
 export async function getWeatherForecast(params: {
+  lat?: number;
+  lon?: number;
   city?: string;
   days?: number;
 }): Promise<WeatherForecastDto> {
   try {
+    const hasCoords = params.lat !== undefined && params.lon !== undefined;
     const response = await apiClient.get<WeatherForecastDto>('/weather', {
       params: {
-        ...(params.city?.trim() ? { city: params.city.trim() } : {}),
+        ...(hasCoords
+          ? { lat: params.lat, lon: params.lon }
+          : params.city?.trim()
+            ? { city: params.city.trim() }
+            : {}),
         days: params.days ?? 6,
       },
     });

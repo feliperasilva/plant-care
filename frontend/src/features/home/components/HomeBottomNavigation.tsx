@@ -44,7 +44,7 @@ const tabs = [
   {
     id: 'profile' as const,
     label: 'Perfil',
-    route: null,
+    route: '/profile' as const,
     name: { ios: 'person.crop.circle.fill', android: 'person', web: 'person' },
     iconSize: 21,
   },

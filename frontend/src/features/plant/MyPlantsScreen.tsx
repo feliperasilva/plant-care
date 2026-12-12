@@ -26,6 +26,8 @@ import {
 } from '@/services/plants/plantsApi';
 import { colors, radius, spacing, typography } from '@/theme';
 
+import { hydrateLocalPlantPhotos, useLocalPlantPhotos } from './plantPhotoStore';
+
 const HEALTH_FILTERS: readonly { id: PlantHealthFilter; label: string }[] = [
   { id: 'ALL', label: 'Todas' },
   { id: 'NEEDS_CARE', label: 'Precisam de cuidados' },
@@ -41,6 +43,7 @@ const ENVIRONMENT_LABELS: Record<PlantEnvironment, string> = {
 export function MyPlantsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const localPlantPhotos = useLocalPlantPhotos();
 
   const [plants, setPlants] = useState<PlantDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -72,12 +75,15 @@ export function MyPlantsScreen() {
       setErrorMessage(null);
 
       try {
-        const result = await listPlants({
-          page: 1,
-          limit: 50,
-          search: debouncedSearch,
-          health: healthFilter,
-        });
+        const [result] = await Promise.all([
+          listPlants({
+            page: 1,
+            limit: 50,
+            search: debouncedSearch,
+            health: healthFilter,
+          }),
+          hydrateLocalPlantPhotos(),
+        ]);
 
         if (currentRequestId !== requestIdRef.current) {
           return;
@@ -251,11 +257,11 @@ export function MyPlantsScreen() {
                     router.push({ pathname: '/plant-detail', params: { id: plant.id } })
                   }
                   style={({ pressed }) => [styles.plantCard, pressed && styles.plantCardPressed]}>
-                  {plant.photoUrl ? (
+                  {(localPlantPhotos[plant.id] ?? plant.photoUrl) ? (
                     <Image
                       accessibilityLabel={plant.name}
                       contentFit="cover"
-                      source={{ uri: plant.photoUrl }}
+                      source={{ uri: (localPlantPhotos[plant.id] ?? plant.photoUrl) ?? '' }}
                       style={styles.thumbnail}
                     />
                   ) : (

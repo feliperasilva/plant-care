@@ -18,6 +18,7 @@ import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { toApiError } from '@/services/api/errors';
+import { getDeviceWeatherLocation } from '@/services/location/deviceLocation';
 import {
   createPlantCareLog,
   deletePlant,
@@ -30,7 +31,10 @@ import {
   type PlantDto,
   type PlantEnvironment,
 } from '@/services/plants/plantsApi';
+import { getWeatherForecast, type WeatherForecastDto } from '@/services/weather/weatherApi';
 import { colors, radius, spacing, typography } from '@/theme';
+
+import { hydrateLocalPlantPhotos, useLocalPlantPhotos } from './plantPhotoStore';
 
 const ENVIRONMENT_LABELS: Record<PlantEnvironment, string> = {
   INDOOR: 'Ambiente interno',
@@ -137,12 +141,14 @@ export function PlantDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
+  const localPlantPhotos = useLocalPlantPhotos();
   const params = useLocalSearchParams<{ id?: string }>();
   const plantId = typeof params.id === 'string' ? params.id : '';
 
   const [plant, setPlant] = useState<PlantDto | null>(null);
   const [schedules, setSchedules] = useState<CareScheduleDto[]>([]);
   const [careLogs, setCareLogs] = useState<CareLogDto[]>([]);
+  const [weather, setWeather] = useState<WeatherForecastDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoggingCare, setIsLoggingCare] = useState(false);
@@ -167,14 +173,35 @@ export function PlantDetailScreen() {
       setErrorMessage(null);
 
       try {
-        const [plantData, schedulesData, logsData] = await Promise.all([
+        const loadLiveWeather = async () => {
+          const deviceLocation = await getDeviceWeatherLocation();
+          if (deviceLocation.coords) {
+            const byCoords = await getWeatherForecast({
+              lat: deviceLocation.coords.lat,
+              lon: deviceLocation.coords.lon,
+              days: 2,
+            });
+            if (byCoords.available) {
+              return {
+                ...byCoords,
+                locationLabel: deviceLocation.label ?? byCoords.locationLabel,
+              };
+            }
+          }
+          return getWeatherForecast({ city: 'Igarassu, PE', days: 2 });
+        };
+
+        const [plantData, schedulesData, logsData, weatherData] = await Promise.all([
           getPlant(plantId),
           listPlantCareSchedules(plantId),
           listPlantCareLogs(plantId, 5),
+          loadLiveWeather().catch(() => null),
+          hydrateLocalPlantPhotos(),
         ]);
         setPlant(plantData);
         setSchedules(Array.isArray(schedulesData) ? schedulesData : []);
         setCareLogs(Array.isArray(logsData?.items) ? logsData.items : []);
+        setWeather(weatherData);
       } catch (error) {
         setErrorMessage(
           toApiError(error, 'Não foi possível carregar os detalhes da planta.').message
@@ -373,11 +400,11 @@ export function PlantDetailScreen() {
         ) : (
           <>
             <View style={styles.heroCard}>
-              {plant.photoUrl ? (
+              {(localPlantPhotos[plant.id] ?? plant.photoUrl) ? (
                 <Image
                   accessibilityLabel={plant.name}
                   contentFit="cover"
-                  source={{ uri: plant.photoUrl }}
+                  source={{ uri: (localPlantPhotos[plant.id] ?? plant.photoUrl) ?? '' }}
                   style={styles.heroImage}
                 />
               ) : (
@@ -575,7 +602,9 @@ export function PlantDetailScreen() {
 
             <View style={styles.sectionHeaderRow}>
               <Typography style={styles.sectionTitleNoMargin}>Clima e sua planta</Typography>
-              <Typography style={styles.exampleTag}>Exemplo</Typography>
+              <Typography style={styles.exampleTag}>
+                {weather?.available ? (weather.locationLabel ?? 'Ao vivo') : 'Exemplo'}
+              </Typography>
             </View>
 
             <View style={styles.weatherCard}>
@@ -592,8 +621,16 @@ export function PlantDetailScreen() {
                   tintColor={colors.semantic.actionPrimary}
                 />
                 <View>
-                  <Typography style={styles.weatherTemp}>28 °C</Typography>
-                  <Typography style={styles.weatherCondition}>Parcialmente nublado</Typography>
+                  <Typography style={styles.weatherTemp}>
+                    {weather?.available && weather.current.temperature != null
+                      ? `${Math.round(weather.current.temperature)} °${weather.temperatureUnit === 'FAHRENHEIT' ? 'F' : 'C'}`
+                      : '28 °C'}
+                  </Typography>
+                  <Typography style={styles.weatherCondition}>
+                    {weather?.available && weather.current.condition
+                      ? weather.current.condition
+                      : 'Parcialmente nublado'}
+                  </Typography>
                 </View>
               </View>
 
@@ -606,12 +643,16 @@ export function PlantDetailScreen() {
                   tintColor={colors.semantic.actionPrimary}
                 />
                 <Typography style={styles.weatherRainText}>
-                  70% de chance de chuva à tarde
+                  {weather?.available && weather.rainAlert.maxPrecipitationProbability != null
+                    ? `${Math.round(weather.rainAlert.maxPrecipitationProbability)}% de chance de chuva`
+                    : '70% de chance de chuva à tarde'}
                 </Typography>
               </View>
 
               <Typography style={styles.weatherAdvice}>
-                Se a planta recebe chuva, verifique o solo antes de manter a rega de hoje.
+                {weather?.available && weather.rainAlert.rainExpected
+                  ? 'Se a planta recebe chuva, verifique o solo antes de manter a rega de hoje.'
+                  : 'Verifique a umidade do solo antes de regar sua planta hoje.'}
               </Typography>
             </View>
 

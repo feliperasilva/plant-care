@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { toApiError } from '@/services/api/errors';
+import { pickImageFromCamera, pickImageFromGallery } from '@/services/media/imagePicker';
 import {
   createPlant,
   getPlant,
@@ -26,6 +28,8 @@ import {
   type PlantEnvironment,
 } from '@/services/plants/plantsApi';
 import { colors, radius, spacing, typography } from '@/theme';
+
+import { hydrateLocalPlantPhotos, setLocalPlantPhoto } from './plantPhotoStore';
 
 const MAX_PLANT_NAME_LENGTH = 120;
 const MAX_LOCATION_LENGTH = 120;
@@ -74,6 +78,7 @@ export function AddPlantScreen() {
   const [location, setLocation] = useState('');
   const [environment, setEnvironment] = useState<PlantEnvironment>('INDOOR');
   const [notes, setNotes] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoadingPlant, setIsLoadingPlant] = useState(isEditing);
@@ -85,6 +90,7 @@ export function AddPlantScreen() {
       setLocation('');
       setEnvironment('INDOOR');
       setNotes('');
+      setPhotoUri(null);
       setNameError(null);
       setErrorMessage(null);
       setIsLoadingPlant(false);
@@ -95,11 +101,15 @@ export function AddPlantScreen() {
     setErrorMessage(null);
 
     try {
-      const plant = await getPlant(editingPlantId);
+      const [plant, localPhotos] = await Promise.all([
+        getPlant(editingPlantId),
+        hydrateLocalPlantPhotos(),
+      ]);
       setName(plant.name);
       setLocation(plant.location ?? '');
       setEnvironment(plant.environment);
       setNotes(plant.notes ?? '');
+      setPhotoUri(localPhotos[editingPlantId] ?? plant.photoUrl ?? null);
       setNameError(null);
     } catch (error) {
       setErrorMessage(
@@ -124,11 +134,46 @@ export function AddPlantScreen() {
     router.replace('/');
   };
 
-  const handleAddPhoto = () => {
-    showToast({
-      type: 'info',
-      message: 'A seleção de fotos pela câmera ou galeria será habilitada em breve.',
-    });
+  const handleTakePhoto = async () => {
+    try {
+      const result = await pickImageFromCamera([4, 3]);
+      if (result.permissionDenied) {
+        showToast({
+          type: 'error',
+          message: 'Permita o acesso à câmera nas configurações para tirar uma foto.',
+        });
+        return;
+      }
+      if (!result.canceled && result.uri) {
+        setPhotoUri(result.uri);
+      }
+    } catch {
+      showToast({
+        type: 'error',
+        message: 'Não foi possível abrir a câmera neste dispositivo.',
+      });
+    }
+  };
+
+  const handlePickFromGallery = async () => {
+    try {
+      const result = await pickImageFromGallery([4, 3]);
+      if (result.permissionDenied) {
+        showToast({
+          type: 'error',
+          message: 'Permita o acesso à galeria nas configurações para escolher uma foto.',
+        });
+        return;
+      }
+      if (!result.canceled && result.uri) {
+        setPhotoUri(result.uri);
+      }
+    } catch {
+      showToast({
+        type: 'error',
+        message: 'Não foi possível abrir a galeria neste dispositivo.',
+      });
+    }
   };
 
   const handleSubmit = async () => {
@@ -169,16 +214,18 @@ export function AddPlantScreen() {
           environment,
           notes: trimmedNotes.length > 0 ? trimmedNotes : null,
         });
+        await setLocalPlantPhoto(editingPlantId, photoUri);
 
         showToast({ type: 'success', message: 'Planta atualizada com sucesso.' });
         router.replace({ pathname: '/plant-detail', params: { id: editingPlantId } });
       } else {
-        await createPlant({
+        const created = await createPlant({
           name: trimmedName,
           location: trimmedLocation.length > 0 ? trimmedLocation : null,
           environment,
           notes: trimmedNotes.length > 0 ? trimmedNotes : null,
         });
+        await setLocalPlantPhoto(created.id, photoUri);
 
         showToast({ type: 'success', message: 'Planta cadastrada com sucesso.' });
         router.replace('/');
@@ -250,36 +297,84 @@ export function AddPlantScreen() {
               </View>
 
               <View style={styles.photoCard}>
-                <View style={styles.photoCardHeader}>
-                  <View style={styles.cameraIconBox}>
+                {photoUri ? (
+                  <View style={styles.photoPreviewWrapper}>
+                    <Image
+                      accessibilityLabel="Foto selecionada da planta"
+                      contentFit="cover"
+                      source={{ uri: photoUri }}
+                      style={styles.photoPreview}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setPhotoUri(null)}
+                      style={styles.removePhotoLink}>
+                      <Typography style={styles.removePhotoText}>Remover foto</Typography>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.photoCardHeader}>
+                    <View style={styles.cameraIconBox}>
+                      <SymbolView
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        name={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }}
+                        size={22}
+                        tintColor={colors.semantic.actionPrimary}
+                      />
+                    </View>
+                    <View style={styles.photoTextColumn}>
+                      <Typography style={styles.photoTitle}>
+                        Adicione uma foto da sua planta
+                      </Typography>
+                      <Typography style={styles.photoSubtitle}>
+                        Tire uma foto ou escolha uma imagem da galeria
+                      </Typography>
+                    </View>
+                  </View>
+                )}
+
+                <View style={styles.photoButtonsRow}>
+                  <Pressable
+                    accessibilityLabel="Tirar foto"
+                    accessibilityRole="button"
+                    onPress={() => void handleTakePhoto()}
+                    style={({ pressed }) => [
+                      styles.addPhotoButton,
+                      pressed && styles.addPhotoButtonPressed,
+                    ]}>
                     <SymbolView
                       accessibilityElementsHidden
                       importantForAccessibility="no"
                       name={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }}
-                      size={22}
+                      size={16}
                       tintColor={colors.semantic.actionPrimary}
                     />
-                  </View>
-                  <View style={styles.photoTextColumn}>
-                    <Typography style={styles.photoTitle}>
-                      Adicione uma foto da sua planta
-                    </Typography>
-                    <Typography style={styles.photoSubtitle}>
-                      Tire uma foto ou escolha uma imagem da galeria
-                    </Typography>
-                  </View>
-                </View>
+                    <Typography style={styles.addPhotoButtonText}>Tirar foto</Typography>
+                  </Pressable>
 
-                <Pressable
-                  accessibilityLabel="Adicionar foto"
-                  accessibilityRole="button"
-                  onPress={handleAddPhoto}
-                  style={({ pressed }) => [
-                    styles.addPhotoButton,
-                    pressed && styles.addPhotoButtonPressed,
-                  ]}>
-                  <Typography style={styles.addPhotoButtonText}>Adicionar foto</Typography>
-                </Pressable>
+                  <Pressable
+                    accessibilityLabel="Escolher da galeria"
+                    accessibilityRole="button"
+                    onPress={() => void handlePickFromGallery()}
+                    style={({ pressed }) => [
+                      styles.addPhotoButton,
+                      pressed && styles.addPhotoButtonPressed,
+                    ]}>
+                    <SymbolView
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      name={{
+                        ios: 'photo.on.rectangle',
+                        android: 'photo_library',
+                        web: 'photo_library',
+                      }}
+                      size={16}
+                      tintColor={colors.semantic.actionPrimary}
+                    />
+                    <Typography style={styles.addPhotoButtonText}>Galeria</Typography>
+                  </Pressable>
+                </View>
               </View>
             </View>
 
@@ -557,12 +652,37 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0,
   },
+  photoPreviewWrapper: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  photoPreview: {
+    width: '100%',
+    height: 160,
+    borderRadius: radius.lg,
+    backgroundColor: colors.green[50],
+  },
+  removePhotoLink: {
+    paddingVertical: 2,
+  },
+  removePhotoText: {
+    color: colors.error[700],
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.sm,
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   addPhotoButton: {
+    flex: 1,
     minHeight: 44,
     borderRadius: radius.lg,
     backgroundColor: colors.green[50],
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
     paddingHorizontal: spacing.md,
   },
   addPhotoButtonPressed: {
