@@ -69,33 +69,37 @@ export function HomeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: Math.max(44, insets.top) }]}>
       <HomeHeader greetingName={data?.greetingName ?? fallbackName} />
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            colors={[colors.semantic.actionPrimary]}
-            onRefresh={refresh}
-            refreshing={isRefreshing}
-            tintColor={colors.semantic.actionPrimary}
-          />
-        }
-        style={styles.scrollView}>
-        {data && (
-          <>
-            <GardenSummaryCard
-              plantsCount={data.plantsCount}
-              tasksTodayCount={data.tasksTodayCount}
+      <View style={styles.bodyContainer}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              colors={[colors.semantic.actionPrimary]}
+              onRefresh={refresh}
+              refreshing={isRefreshing}
+              tintColor={colors.semantic.actionPrimary}
             />
-            <TodayCareSection
-              careTasks={data.careTasks}
-              pendingTasksLabel={data.pendingTasksLabel}
-            />
-            <FloristSection florist={data.florist} />
-            <WeatherPreviewCard weather={data.weather} />
-            <AddPlantButton />
-          </>
-        )}
-      </ScrollView>
+          }
+          style={styles.scrollView}>
+          {data && (
+            <>
+              <GardenSummaryCard
+                plantsCount={data.plantsCount}
+                tasksTodayCount={data.tasksTodayCount}
+              />
+              <TodayCareSection
+                careTasks={data.careTasks}
+                pendingTasksLabel={data.pendingTasksLabel}
+              />
+              <FloristSection florist={data.florist} />
+              <WeatherPreviewCard weather={data.weather} />
+            </>
+          )}
+        </ScrollView>
+        <View pointerEvents="box-none" style={styles.floatingAction}>
+          <AddPlantButton />
+        </View>
+      </View>
       <HomeBottomNavigation bottomInset={insets.bottom} />
     </View>
   );
@@ -124,12 +128,23 @@ const styles = StyleSheet.create({
   retryButton: {
     minWidth: 180,
   },
+  bodyContainer: {
+    flex: 1,
+    position: 'relative',
+  },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     paddingTop: 20,
     paddingHorizontal: spacing.lg,
-    paddingBottom: 24,
+    paddingBottom: 88,
+  },
+  floatingAction: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: spacing.md,
+    zIndex: 20,
   },
 });

@@ -14,13 +14,19 @@ export interface DeviceLocationResult {
   } | null;
   label: string | null;
   permissionDenied: boolean;
+  canAskAgain: boolean;
 }
 
 export async function getDeviceWeatherLocation(): Promise<DeviceLocationResult> {
   try {
     const permission = await requestForegroundPermissionsAsync();
     if (!permission.granted) {
-      return { coords: null, label: null, permissionDenied: true };
+      return {
+        coords: null,
+        label: null,
+        permissionDenied: true,
+        canAskAgain: permission.canAskAgain,
+      };
     }
 
     const lastKnown =
@@ -58,8 +64,9 @@ export async function getDeviceWeatherLocation(): Promise<DeviceLocationResult> 
       coords: { lat, lon },
       label: label ?? 'Minha localização',
       permissionDenied: false,
+      canAskAgain: true,
     };
   } catch {
-    return { coords: null, label: null, permissionDenied: false };
+    return { coords: null, label: null, permissionDenied: false, canAskAgain: true };
   }
 }

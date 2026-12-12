@@ -1,20 +1,26 @@
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
-const DEFAULT_SPLASH_DURATION_MS = 1500;
-
-const SPLASH_SYMBOL_SVG = encodeURIComponent(
-  '<svg width="58" height="76" viewBox="0 0 58 76" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-    '<path d="M26.223 64C17.5099 45.3709 24.1199 15.9249 43.6494 0C50.5598 28.5446 43.9498 51.6808 26.223 64Z" fill="#D8F3DC"/>' +
-    '<path d="M27.0239 64C9.05585 61.0543 -0.355982 44.5581 0.214432 26C17.0416 28.9457 28.7351 44.5581 27.0239 64Z" fill="#52B788"/>' +
-    '</svg>'
-);
+const DEFAULT_SPLASH_DURATION_MS = 2400;
+const LOGO_GROW_DURATION_MS = 650;
+const LOGO_SETTLE_DURATION_MS = 280;
+const LOGO_LIFT_DURATION_MS = 650;
+const LOGO_FADE_DURATION_MS = 520;
+const WORDMARK_DELAY_MS = 450;
+const WORDMARK_DURATION_MS = 520;
 
 interface SplashScreenProps {
   durationMs?: number;
@@ -27,42 +33,73 @@ export function SplashScreen({
   onFinish,
   onReady,
 }: SplashScreenProps) {
-  const hasLaidOutRef = useRef(false);
-  const hasLoadedImageRef = useRef(false);
   const hasNotifiedReadyRef = useRef(false);
-  const [isReady, setIsReady] = useState(false);
+  const hasFinishedRef = useRef(false);
 
-  const notifyReadyIfPossible = useCallback(() => {
-    if (hasNotifiedReadyRef.current || !hasLaidOutRef.current || !hasLoadedImageRef.current) {
-      return;
-    }
-
-    hasNotifiedReadyRef.current = true;
-    setIsReady(true);
-    onReady?.();
-  }, [onReady]);
+  const logoScale = useSharedValue(0.78);
+  const logoTranslateY = useSharedValue(14);
+  const logoOpacity = useSharedValue(0);
+  const wordmarkOpacity = useSharedValue(0);
+  const wordmarkTranslateY = useSharedValue(8);
 
   useEffect(() => {
-    if (!isReady || !onFinish) {
+    const outCubic = Easing.out(Easing.cubic);
+    const inOutQuad = Easing.inOut(Easing.quad);
+
+    logoScale.value = withSequence(
+      withTiming(1.02, { duration: LOGO_GROW_DURATION_MS, easing: outCubic }),
+      withTiming(1, { duration: LOGO_SETTLE_DURATION_MS, easing: inOutQuad })
+    );
+    logoTranslateY.value = withTiming(0, { duration: LOGO_LIFT_DURATION_MS, easing: outCubic });
+    logoOpacity.value = withTiming(1, {
+      duration: LOGO_FADE_DURATION_MS,
+      easing: Easing.out(Easing.quad),
+    });
+
+    wordmarkOpacity.value = withDelay(
+      WORDMARK_DELAY_MS,
+      withTiming(1, { duration: WORDMARK_DURATION_MS, easing: outCubic })
+    );
+    wordmarkTranslateY.value = withDelay(
+      WORDMARK_DELAY_MS,
+      withTiming(0, { duration: WORDMARK_DURATION_MS, easing: outCubic })
+    );
+  }, [logoOpacity, logoScale, logoTranslateY, wordmarkOpacity, wordmarkTranslateY]);
+
+  useEffect(() => {
+    if (!onFinish) {
       return;
     }
 
     const timer = setTimeout(() => {
+      if (hasFinishedRef.current) {
+        return;
+      }
+      hasFinishedRef.current = true;
       onFinish();
     }, durationMs);
 
     return () => clearTimeout(timer);
-  }, [durationMs, isReady, onFinish]);
+  }, [durationMs, onFinish]);
 
   const handleLayout = useCallback(() => {
-    hasLaidOutRef.current = true;
-    notifyReadyIfPossible();
-  }, [notifyReadyIfPossible]);
+    if (hasNotifiedReadyRef.current) {
+      return;
+    }
 
-  const handleImageLoadEnd = useCallback(() => {
-    hasLoadedImageRef.current = true;
-    notifyReadyIfPossible();
-  }, [notifyReadyIfPossible]);
+    hasNotifiedReadyRef.current = true;
+    onReady?.();
+  }, [onReady]);
+
+  const logoAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: logoOpacity.value,
+    transform: [{ translateY: logoTranslateY.value }, { scale: logoScale.value }],
+  }));
+
+  const wordmarkAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: wordmarkOpacity.value,
+    transform: [{ translateY: wordmarkTranslateY.value }],
+  }));
 
   return (
     <View
@@ -70,28 +107,23 @@ export function SplashScreen({
       accessibilityLabel="PlantCare"
       onLayout={handleLayout}
       style={styles.screen}>
-      <StatusBar style="light" />
-      <Image
-        accessibilityElementsHidden
-        contentFit="cover"
-        contentPosition="center"
-        importantForAccessibility="no"
-        onLoadEnd={handleImageLoadEnd}
-        source={require('@/assets/images/splash/splash-background.png')}
-        style={styles.backgroundImage}
-      />
-      <View pointerEvents="none" style={styles.overlay} />
+      <StatusBar style="dark" />
 
-      <Animated.View entering={FadeIn.duration(400)} style={styles.brandContainer}>
-        <Image
-          accessibilityElementsHidden
-          contentFit="contain"
-          importantForAccessibility="no"
-          source={{ uri: `data:image/svg+xml;utf8,${SPLASH_SYMBOL_SVG}` }}
-          style={styles.symbol}
-        />
-        <Typography style={styles.wordmark}>PlantCare</Typography>
-      </Animated.View>
+      <View style={styles.brandContainer}>
+        <Animated.View style={logoAnimatedStyle}>
+          <Image
+            accessibilityElementsHidden
+            contentFit="contain"
+            importantForAccessibility="no"
+            source={require('@/assets/images/brand/plantcare-symbol.png')}
+            style={styles.symbol}
+          />
+        </Animated.View>
+
+        <Animated.View style={wordmarkAnimatedStyle}>
+          <Typography style={styles.wordmark}>PlantCare</Typography>
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -99,28 +131,21 @@ export function SplashScreen({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.green[900],
+    backgroundColor: colors.green[50],
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  backgroundImage: {
-    ...StyleSheet.absoluteFill,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 51, 38, 0.72)',
   },
   brandContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: spacing.sm + 4,
   },
   symbol: {
-    width: 58,
-    height: 76,
+    width: 68,
+    height: 88,
   },
   wordmark: {
-    color: colors.semantic.textInverse,
+    color: colors.green[800],
     fontFamily: typography.fontFamily.bold,
     fontSize: typography.fontSize['3xl'],
     lineHeight: 34,

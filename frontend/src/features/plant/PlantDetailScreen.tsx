@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
+import { useAuth } from '@/features/auth/AuthContext';
 import { toApiError } from '@/services/api/errors';
 import { getDeviceWeatherLocation } from '@/services/location/deviceLocation';
 import {
@@ -141,6 +142,7 @@ export function PlantDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
+  const { isAuthenticated, isRestoring } = useAuth();
   const localPlantPhotos = useLocalPlantPhotos();
   const params = useLocalSearchParams<{ id?: string }>();
   const plantId = typeof params.id === 'string' ? params.id : '';
@@ -174,21 +176,25 @@ export function PlantDetailScreen() {
 
       try {
         const loadLiveWeather = async () => {
-          const deviceLocation = await getDeviceWeatherLocation();
-          if (deviceLocation.coords) {
-            const byCoords = await getWeatherForecast({
-              lat: deviceLocation.coords.lat,
-              lon: deviceLocation.coords.lon,
-              days: 2,
-            });
-            if (byCoords.available) {
-              return {
-                ...byCoords,
-                locationLabel: deviceLocation.label ?? byCoords.locationLabel,
-              };
-            }
+          if (isRestoring || !isAuthenticated) {
+            return null;
           }
-          return getWeatherForecast({ city: 'Igarassu, PE', days: 2 });
+          const deviceLocation = await getDeviceWeatherLocation();
+          if (!deviceLocation.coords) {
+            return null;
+          }
+          const byCoords = await getWeatherForecast({
+            lat: deviceLocation.coords.lat,
+            lon: deviceLocation.coords.lon,
+            days: 2,
+          });
+          if (!byCoords.available) {
+            return null;
+          }
+          return {
+            ...byCoords,
+            locationLabel: deviceLocation.label ?? byCoords.locationLabel,
+          };
         };
 
         const [plantData, schedulesData, logsData, weatherData] = await Promise.all([
@@ -211,7 +217,7 @@ export function PlantDetailScreen() {
         setIsRefreshing(false);
       }
     },
-    [plantId]
+    [isAuthenticated, isRestoring, plantId]
   );
 
   useFocusEffect(
@@ -602,58 +608,67 @@ export function PlantDetailScreen() {
 
             <View style={styles.sectionHeaderRow}>
               <Typography style={styles.sectionTitleNoMargin}>Clima e sua planta</Typography>
-              <Typography style={styles.exampleTag}>
-                {weather?.available ? (weather.locationLabel ?? 'Ao vivo') : 'Exemplo'}
-              </Typography>
+              {weather?.available ? (
+                <Typography style={styles.exampleTag}>
+                  {weather.locationLabel ?? 'Ao vivo'}
+                </Typography>
+              ) : null}
             </View>
 
             <View style={styles.weatherCard}>
-              <View style={styles.weatherTopRow}>
-                <SymbolView
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  name={{
-                    ios: 'cloud.sun',
-                    android: 'partly_cloudy_day',
-                    web: 'partly_cloudy_day',
-                  }}
-                  size={34}
-                  tintColor={colors.semantic.actionPrimary}
-                />
-                <View>
-                  <Typography style={styles.weatherTemp}>
-                    {weather?.available && weather.current.temperature != null
-                      ? `${Math.round(weather.current.temperature)} °${weather.temperatureUnit === 'FAHRENHEIT' ? 'F' : 'C'}`
-                      : '28 °C'}
-                  </Typography>
-                  <Typography style={styles.weatherCondition}>
-                    {weather?.available && weather.current.condition
-                      ? weather.current.condition
-                      : 'Parcialmente nublado'}
-                  </Typography>
-                </View>
-              </View>
+              {weather?.available ? (
+                <>
+                  <View style={styles.weatherTopRow}>
+                    <SymbolView
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      name={{
+                        ios: 'cloud.sun',
+                        android: 'partly_cloudy_day',
+                        web: 'partly_cloudy_day',
+                      }}
+                      size={34}
+                      tintColor={colors.semantic.actionPrimary}
+                    />
+                    <View>
+                      <Typography style={styles.weatherTemp}>
+                        {weather.current.temperature != null
+                          ? `${Math.round(weather.current.temperature)} °${weather.temperatureUnit === 'FAHRENHEIT' ? 'F' : 'C'}`
+                          : '-- °C'}
+                      </Typography>
+                      <Typography style={styles.weatherCondition}>
+                        {weather.current.condition ?? 'Previsão disponível'}
+                      </Typography>
+                    </View>
+                  </View>
 
-              <View style={styles.weatherRainRow}>
-                <SymbolView
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  name={{ ios: 'cloud.rain', android: 'rainy', web: 'rainy' }}
-                  size={18}
-                  tintColor={colors.semantic.actionPrimary}
-                />
-                <Typography style={styles.weatherRainText}>
-                  {weather?.available && weather.rainAlert.maxPrecipitationProbability != null
-                    ? `${Math.round(weather.rainAlert.maxPrecipitationProbability)}% de chance de chuva`
-                    : '70% de chance de chuva à tarde'}
+                  <View style={styles.weatherRainRow}>
+                    <SymbolView
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      name={{ ios: 'cloud.rain', android: 'rainy', web: 'rainy' }}
+                      size={18}
+                      tintColor={colors.semantic.actionPrimary}
+                    />
+                    <Typography style={styles.weatherRainText}>
+                      {weather.rainAlert.maxPrecipitationProbability != null
+                        ? `${Math.round(weather.rainAlert.maxPrecipitationProbability)}% de chance de chuva`
+                        : 'Sem chuva prevista'}
+                    </Typography>
+                  </View>
+
+                  <Typography style={styles.weatherAdvice}>
+                    {weather.rainAlert.rainExpected
+                      ? 'Se a planta recebe chuva, verifique o solo antes de manter a rega de hoje.'
+                      : 'Verifique a umidade do solo antes de regar sua planta hoje.'}
+                  </Typography>
+                </>
+              ) : (
+                <Typography style={styles.weatherAdvice}>
+                  Para uma previsão mais precisa para sua planta, permita o acesso à sua
+                  localização.
                 </Typography>
-              </View>
-
-              <Typography style={styles.weatherAdvice}>
-                {weather?.available && weather.rainAlert.rainExpected
-                  ? 'Se a planta recebe chuva, verifique o solo antes de manter a rega de hoje.'
-                  : 'Verifique a umidade do solo antes de regar sua planta hoje.'}
-              </Typography>
+              )}
             </View>
 
             <Typography style={styles.sectionTitle}>Diário de evolução</Typography>

@@ -58,6 +58,9 @@ export default function AppTabs() {
           <TabTrigger name="edit-profile" href="/edit-profile" asChild>
             <TabButton>Edit Profile</TabButton>
           </TabTrigger>
+          <TabTrigger name="onboarding" href="/onboarding" asChild>
+            <TabButton>Onboarding</TabButton>
+          </TabTrigger>
           <TabTrigger name="splash" href="/splash" asChild>
             <TabButton>Splash</TabButton>
           </TabTrigger>
