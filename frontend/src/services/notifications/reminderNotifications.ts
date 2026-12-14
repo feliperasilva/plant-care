@@ -1,6 +1,7 @@
 import {
   AndroidImportance,
   cancelScheduledNotificationAsync,
+  getNotificationChannelAsync,
   getPermissionsAsync,
   IosAuthorizationStatus,
   requestPermissionsAsync,
@@ -12,9 +13,16 @@ import {
 } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import type { CareType, CustomRecurrenceConfig, RecurrenceType } from '@/features/reminder/types';
+import type { CustomRecurrenceConfig, RecurrenceType } from '@/features/reminder/types';
+
+import {
+  buildReminderNotificationContent,
+  type NotificationCareType,
+} from './reminderMessages';
 
 const CARE_CHANNEL_ID = 'care-reminders';
+const CARE_CHANNEL_NAME = 'PlantCare — Cuidados';
+const CARE_CHANNEL_DESCRIPTION = 'Lembretes para cuidar das suas plantas.';
 
 if (Platform.OS !== 'web') {
   setNotificationHandler({
@@ -27,40 +35,26 @@ if (Platform.OS !== 'web') {
   });
 }
 
-const CARE_ACTION_LABELS: Record<CareType, string> = {
-  water: 'Hora de regar',
-  fertilize: 'Hora de adubar',
-  prune: 'Hora de podar',
-};
-
-function getIntervalDays(
-  recurrence: RecurrenceType,
-  customRecurrence: CustomRecurrenceConfig
-): number | null {
-  switch (recurrence) {
-    case 'daily':
-      return 1;
-    case 'weekly':
-      return 7;
-    case 'custom': {
-      const base = Math.max(1, Math.floor(customRecurrence.interval || 1));
-      return customRecurrence.unit === 'weeks' ? base * 7 : base;
-    }
-    case 'none':
-      return null;
-  }
-}
-
 async function ensureAndroidChannel(): Promise<boolean> {
   if (Platform.OS !== 'android') {
     return false;
   }
 
   try {
+    const existingChannel = await getNotificationChannelAsync(CARE_CHANNEL_ID);
+    if (
+      existingChannel &&
+      existingChannel.name === CARE_CHANNEL_NAME &&
+      existingChannel.description === CARE_CHANNEL_DESCRIPTION
+    ) {
+      return true;
+    }
+
     await setNotificationChannelAsync(CARE_CHANNEL_ID, {
-      name: 'Lembretes de cuidado',
-      importance: AndroidImportance.HIGH,
-      sound: 'default',
+      name: CARE_CHANNEL_NAME,
+      description: CARE_CHANNEL_DESCRIPTION,
+      importance: existingChannel?.importance ?? AndroidImportance.HIGH,
+      sound: existingChannel?.sound ?? 'default',
     });
     return true;
   } catch (error) {
@@ -94,6 +88,24 @@ export async function ensureNotificationPermission(): Promise<boolean> {
     requested.granted ||
     requested.ios?.status === IosAuthorizationStatus.PROVISIONAL
   );
+}
+
+function getIntervalDays(
+  recurrence: RecurrenceType,
+  customRecurrence: CustomRecurrenceConfig
+): number | null {
+  switch (recurrence) {
+    case 'daily':
+      return 1;
+    case 'weekly':
+      return 7;
+    case 'custom': {
+      const base = Math.max(1, Math.floor(customRecurrence.interval || 1));
+      return customRecurrence.unit === 'weeks' ? base * 7 : base;
+    }
+    case 'none':
+      return null;
+  }
 }
 
 function buildTrigger(params: {
@@ -156,7 +168,7 @@ function buildTrigger(params: {
 
 export async function scheduleReminderNotification(params: {
   plantName: string;
-  careType: CareType;
+  careType: NotificationCareType;
   scheduledAt: Date;
   recurrence: RecurrenceType;
   customRecurrence: CustomRecurrenceConfig;
@@ -171,8 +183,10 @@ export async function scheduleReminderNotification(params: {
   }
 
   const useCustomChannel = await ensureAndroidChannel();
-  const title = `${CARE_ACTION_LABELS[params.careType]} ${params.plantName}`;
-  const body = `Lembrete de cuidado agendado no PlantCare.`;
+  const { title, body } = buildReminderNotificationContent({
+    plantName: params.plantName,
+    careType: params.careType,
+  });
   const trigger = buildTrigger({
     ...params,
     useCustomChannel,

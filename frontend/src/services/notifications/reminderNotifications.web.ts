@@ -1,10 +1,9 @@
-import type { CareType, CustomRecurrenceConfig, RecurrenceType } from '@/features/reminder/types';
+import type { CustomRecurrenceConfig, RecurrenceType } from '@/features/reminder/types';
 
-const CARE_ACTION_LABELS: Record<CareType, string> = {
-  water: 'Hora de regar',
-  fertilize: 'Hora de adubar',
-  prune: 'Hora de podar',
-};
+import {
+  buildReminderNotificationContent,
+  type NotificationCareType,
+} from './reminderMessages';
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const scheduledTimers = new Map<string, number>();
@@ -48,7 +47,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 
 export async function scheduleReminderNotification(params: {
   plantName: string;
-  careType: CareType;
+  careType: NotificationCareType;
   scheduledAt: Date;
   recurrence: RecurrenceType;
   customRecurrence: CustomRecurrenceConfig;
@@ -58,8 +57,10 @@ export async function scheduleReminderNotification(params: {
     return null;
   }
 
-  const title = `${CARE_ACTION_LABELS[params.careType]} ${params.plantName}`;
-  const body = 'Lembrete de cuidado agendado no PlantCare.';
+  const { title, body } = buildReminderNotificationContent({
+    plantName: params.plantName,
+    careType: params.careType,
+  });
   const now = Date.now();
   const rawDelay = params.scheduledAt.getTime() - now;
   const initialDelay = rawDelay > 2000 ? rawDelay : 5000;

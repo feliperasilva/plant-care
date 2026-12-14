@@ -49,6 +49,9 @@ export default function AppTabs() {
           <TabTrigger name="plant-detail" href="/plant-detail" asChild>
             <TabButton>Plant Detail</TabButton>
           </TabTrigger>
+          <TabTrigger name="add-evolution" href="/add-evolution" asChild>
+            <TabButton>Add Evolution</TabButton>
+          </TabTrigger>
           <TabTrigger name="weather" href="/weather" asChild>
             <TabButton>Weather</TabButton>
           </TabTrigger>

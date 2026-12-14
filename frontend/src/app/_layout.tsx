@@ -8,7 +8,7 @@ import Animated, { FadeOut } from 'react-native-reanimated';
 
 import AppTabs from '@/components/app-tabs';
 import { ToastProvider } from '@/components/ui/ToastContext';
-import { AuthProvider } from '@/features/auth/AuthContext';
+import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 import { hasCompletedOnboarding } from '@/features/onboarding/onboardingStorage';
 import { SplashScreen as PlantCareSplash } from '@/features/splash/SplashScreen';
 import { colors, spacing, typography } from '@/theme';
@@ -41,8 +41,8 @@ function FontLoadingError() {
   );
 }
 
-export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+function RootContent() {
+  const { isAuthenticated, isRestoring } = useAuth();
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
   const [isSplashDone, setIsSplashDone] = useState(false);
@@ -70,17 +70,6 @@ export default function RootLayout() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!fontError) {
-      return;
-    }
-
-    console.error('Failed to load Inter fonts.', fontError);
-    SplashScreen.hideAsync().catch((splashError: unknown) => {
-      console.error('Failed to hide the splash screen after a font error.', splashError);
-    });
-  }, [fontError]);
-
   const handleSplashReady = useCallback(() => {
     SplashScreen.hideAsync().catch((splashError: unknown) => {
       console.error('Failed to hide the native splash screen.', splashError);
@@ -91,19 +80,20 @@ export default function RootLayout() {
     setIsSplashDone(true);
   }, []);
 
-  const initialRoute = hasSeenOnboarding ? '/login' : '/onboarding';
+  const isBootReady = isSplashDone && onboardingChecked && !isRestoring;
+  const initialRoute = isAuthenticated ? '/' : hasSeenOnboarding ? '/login' : '/onboarding';
 
   useEffect(() => {
-    if (!isSplashDone || !onboardingChecked || hasNavigatedRef.current) {
+    if (!isBootReady || hasNavigatedRef.current) {
       return;
     }
 
     hasNavigatedRef.current = true;
     router.replace(initialRoute);
-  }, [initialRoute, isSplashDone, onboardingChecked, router]);
+  }, [initialRoute, isBootReady, router]);
 
   useEffect(() => {
-    if (!isSplashDone || !onboardingChecked || !isSplashOverlayVisible || pathname !== initialRoute) {
+    if (!isBootReady || !isSplashOverlayVisible || pathname !== initialRoute) {
       return;
     }
 
@@ -112,7 +102,33 @@ export default function RootLayout() {
     });
 
     return () => cancelAnimationFrame(frameId);
-  }, [initialRoute, isSplashDone, isSplashOverlayVisible, onboardingChecked, pathname]);
+  }, [initialRoute, isBootReady, isSplashOverlayVisible, pathname]);
+
+  return (
+    <View style={styles.rootContainer}>
+      {isBootReady ? <AppTabs /> : null}
+      {isSplashOverlayVisible ? (
+        <Animated.View exiting={FadeOut.duration(300)} style={styles.splashContainer}>
+          <PlantCareSplash onFinish={handleSplashFinish} onReady={handleSplashReady} />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+
+  useEffect(() => {
+    if (!fontError) {
+      return;
+    }
+
+    console.error('Failed to load Inter fonts.', fontError);
+    SplashScreen.hideAsync().catch((splashError: unknown) => {
+      console.error('Failed to hide the splash screen after a font error.', splashError);
+    });
+  }, [fontError]);
 
   if (fontError) {
     return <FontLoadingError />;
@@ -126,14 +142,7 @@ export default function RootLayout() {
     <ThemeProvider value={DefaultTheme}>
       <ToastProvider>
         <AuthProvider>
-          <View style={styles.rootContainer}>
-            {isSplashDone && onboardingChecked ? <AppTabs /> : null}
-            {isSplashOverlayVisible ? (
-              <Animated.View exiting={FadeOut.duration(300)} style={styles.splashContainer}>
-                <PlantCareSplash onFinish={handleSplashFinish} onReady={handleSplashReady} />
-              </Animated.View>
-            ) : null}
-          </View>
+          <RootContent />
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

@@ -21,75 +21,45 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { toApiError } from '@/services/api/errors';
 import { getDeviceWeatherLocation } from '@/services/location/deviceLocation';
 import {
+  completeCareSchedule,
   createPlantCareLog,
   deletePlant,
+  deletePlantEvolutionEntry,
   getPlant,
   listPlantCareLogs,
   listPlantCareSchedules,
+  listPlantEvolutionEntries,
+  resolvePlantAssetUrl,
   type CareLogDto,
   type CareLogType,
   type CareScheduleDto,
+  type EvolutionEntryDto,
   type PlantDto,
   type PlantEnvironment,
 } from '@/services/plants/plantsApi';
 import { getWeatherForecast, type WeatherForecastDto } from '@/services/weather/weatherApi';
 import { colors, radius, spacing, typography } from '@/theme';
 
-import { hydrateLocalPlantPhotos, useLocalPlantPhotos } from './plantPhotoStore';
+import {
+  hydrateLocalPlantPhotos,
+  setLocalPlantPhoto,
+  useLocalPlantPhotos,
+} from './plantPhotoStore';
+
+const EVOLUTION_PREVIEW_LIMIT = 4;
+
+const CARE_TYPE_OPTIONS: readonly { id: CareLogType; label: string }[] = [
+  { id: 'WATERING', label: 'Rega' },
+  { id: 'FERTILIZING', label: 'Adubação' },
+  { id: 'PRUNING', label: 'Poda' },
+  { id: 'OTHER', label: 'Outro cuidado' },
+];
 
 const ENVIRONMENT_LABELS: Record<PlantEnvironment, string> = {
   INDOOR: 'Ambiente interno',
   OUTDOOR: 'Ambiente externo',
   BOTH: 'Interno e externo',
 };
-
-const CARE_GUIDE_ITEMS = [
-  {
-    id: 'light',
-    title: 'Iluminação',
-    description: 'Luz indireta brilhante.',
-    icon: { ios: 'sun.max', android: 'wb_sunny', web: 'wb_sunny' },
-  },
-  {
-    id: 'water',
-    title: 'Rega',
-    description: 'Verificar a umidade do solo antes de regar.',
-    icon: { ios: 'drop', android: 'water_drop', web: 'water_drop' },
-  },
-  {
-    id: 'humidity',
-    title: 'Umidade',
-    description: 'Preferência por ambientes com boa umidade.',
-    icon: { ios: 'humidity', android: 'humidity_percentage', web: 'humidity_percentage' },
-  },
-  {
-    id: 'temperature',
-    title: 'Temperatura',
-    description: 'Faixa recomendada: 18 a 27 °C.',
-    icon: { ios: 'thermometer.medium', android: 'thermostat', web: 'thermostat' },
-  },
-  {
-    id: 'soil',
-    title: 'Solo',
-    description: 'Rico em matéria orgânica, arejado e com boa drenagem.',
-    icon: { ios: 'leaf', android: 'eco', web: 'eco' },
-  },
-] as const;
-
-const EVOLUTION_ENTRIES = [
-  {
-    id: 'ev-1',
-    date: '28 out. 2026',
-    note: 'Uma folha nova está se abrindo!',
-    image: require('@/assets/images/home/care-monstera.png'),
-  },
-  {
-    id: 'ev-2',
-    date: '14 out. 2026',
-    note: 'Folhas firmes após a rega.',
-    image: require('@/assets/images/home/care-peace-lily.png'),
-  },
-] as const;
 
 function formatDateBr(isoDate: string): string {
   const date = new Date(isoDate);
@@ -125,6 +95,42 @@ function formatCareLogTitle(type: CareLogType): string {
   }
 }
 
+function getCareTitle(type: CareLogType): string {
+  switch (type) {
+    case 'WATERING':
+      return 'Rega';
+    case 'FERTILIZING':
+      return 'Adubação';
+    case 'PRUNING':
+      return 'Poda';
+    case 'OTHER':
+      return 'Outro cuidado';
+  }
+}
+
+function getScheduleStatusInfo(scheduledAtIso: string): {
+  label: string;
+  tone: 'warning' | 'primary' | 'muted';
+  isHighlighted: boolean;
+} {
+  const scheduled = new Date(scheduledAtIso);
+  if (Number.isNaN(scheduled.getTime())) {
+    return { label: 'Agendado', tone: 'primary', isHighlighted: false };
+  }
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+  if (scheduled < now) {
+    return { label: 'Atrasado', tone: 'warning', isHighlighted: true };
+  }
+  if (scheduled >= startOfToday && scheduled < endOfToday) {
+    return { label: 'Hoje', tone: 'primary', isHighlighted: true };
+  }
+  return { label: 'Agendado', tone: 'muted', isHighlighted: false };
+}
+
 function getCareIcon(type: CareLogType) {
   switch (type) {
     case 'WATERING':
@@ -150,13 +156,21 @@ export function PlantDetailScreen() {
   const [plant, setPlant] = useState<PlantDto | null>(null);
   const [schedules, setSchedules] = useState<CareScheduleDto[]>([]);
   const [careLogs, setCareLogs] = useState<CareLogDto[]>([]);
+  const [evolutionEntries, setEvolutionEntries] = useState<EvolutionEntryDto[]>([]);
+  const [evolutionOrder, setEvolutionOrder] = useState<'desc' | 'asc'>('desc');
+  const [showAllEvolution, setShowAllEvolution] = useState(false);
   const [weather, setWeather] = useState<WeatherForecastDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isCareModalVisible, setIsCareModalVisible] = useState(false);
+  const [selectedCareType, setSelectedCareType] = useState<CareLogType>('WATERING');
   const [isLoggingCare, setIsLoggingCare] = useState(false);
+  const [completingScheduleId, setCompletingScheduleId] = useState<string | null>(null);
   const [isOptionsMenuVisible, setIsOptionsMenuVisible] = useState(false);
   const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [entryToDelete, setEntryToDelete] = useState<EvolutionEntryDto | null>(null);
+  const [isDeletingEntry, setIsDeletingEntry] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const loadDetails = useCallback(
@@ -197,16 +211,20 @@ export function PlantDetailScreen() {
           };
         };
 
-        const [plantData, schedulesData, logsData, weatherData] = await Promise.all([
+        const [plantData, schedulesData, logsData, evolutionData, weatherData] = await Promise.all([
           getPlant(plantId),
           listPlantCareSchedules(plantId),
           listPlantCareLogs(plantId, 5),
+          listPlantEvolutionEntries(plantId, { page: 1, limit: 50, order: evolutionOrder }).catch(
+            () => null
+          ),
           loadLiveWeather().catch(() => null),
           hydrateLocalPlantPhotos(),
         ]);
         setPlant(plantData);
         setSchedules(Array.isArray(schedulesData) ? schedulesData : []);
         setCareLogs(Array.isArray(logsData?.items) ? logsData.items : []);
+        setEvolutionEntries(Array.isArray(evolutionData?.items) ? evolutionData.items : []);
         setWeather(weatherData);
       } catch (error) {
         setErrorMessage(
@@ -217,7 +235,7 @@ export function PlantDetailScreen() {
         setIsRefreshing(false);
       }
     },
-    [isAuthenticated, isRestoring, plantId]
+    [evolutionOrder, isAuthenticated, isRestoring, plantId]
   );
 
   useFocusEffect(
@@ -227,24 +245,33 @@ export function PlantDetailScreen() {
   );
 
   const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
     router.replace('/plants');
   };
 
-  const handleRegisterCare = async () => {
+  const handleOpenCareModal = () => {
+    setSelectedCareType('WATERING');
+    setIsCareModalVisible(true);
+  };
+
+  const handleConfirmRegisterCare = async () => {
     if (!plantId || isLoggingCare) {
       return;
     }
 
     setIsLoggingCare(true);
     try {
-      await createPlantCareLog(plantId, {
-        type: 'WATERING',
-        performedAt: new Date().toISOString(),
-      });
+      const matchingSchedule = schedules.find(
+        (item) => item.status === 'PENDING' && item.type === selectedCareType
+      );
+      if (matchingSchedule) {
+        await completeCareSchedule(matchingSchedule.id);
+      } else {
+        await createPlantCareLog(plantId, {
+          type: selectedCareType,
+          performedAt: new Date().toISOString(),
+        });
+      }
+      setIsCareModalVisible(false);
       showToast({ type: 'success', message: 'Cuidado registrado com sucesso.' });
       await loadDetails('refresh');
     } catch (error) {
@@ -255,6 +282,60 @@ export function PlantDetailScreen() {
       });
     } finally {
       setIsLoggingCare(false);
+    }
+  };
+
+  const handleCompleteSchedule = async (scheduleId: string) => {
+    if (completingScheduleId) {
+      return;
+    }
+
+    setCompletingScheduleId(scheduleId);
+    try {
+      const result = await completeCareSchedule(scheduleId);
+      setSchedules((current) => {
+        const withoutCompleted = current.filter((item) => item.id !== scheduleId);
+        return result?.nextSchedule
+          ? [...withoutCompleted, result.nextSchedule]
+          : withoutCompleted;
+      });
+      showToast({
+        type: 'success',
+        message: result?.nextSchedule
+          ? `Cuidado concluído! Próximo em ${formatDateTimeBr(result.nextSchedule.scheduledAt)}.`
+          : 'Cuidado concluído e registrado no histórico.',
+      });
+      await loadDetails('refresh');
+    } catch (error) {
+      showToast({
+        type: 'error',
+        message: toApiError(error, 'Não foi possível concluir o cuidado.').message,
+        durationMs: 4000,
+      });
+    } finally {
+      setCompletingScheduleId(null);
+    }
+  };
+
+  const handleConfirmDeleteEntry = async () => {
+    if (!entryToDelete || isDeletingEntry) {
+      return;
+    }
+
+    setIsDeletingEntry(true);
+    try {
+      await deletePlantEvolutionEntry(entryToDelete.id);
+      setEvolutionEntries((current) => current.filter((item) => item.id !== entryToDelete.id));
+      setEntryToDelete(null);
+      showToast({ type: 'success', message: 'Registro excluído do diário.' });
+    } catch (error) {
+      showToast({
+        type: 'error',
+        message: toApiError(error, 'Não foi possível excluir o registro.').message,
+        durationMs: 4000,
+      });
+    } finally {
+      setIsDeletingEntry(false);
     }
   };
 
@@ -282,6 +363,7 @@ export function PlantDetailScreen() {
     setIsDeleting(true);
     try {
       await deletePlant(plant.id);
+      await setLocalPlantPhoto(plant.id, null);
       setIsDeleteModalVisible(false);
       showToast({ type: 'success', message: 'Planta excluída com sucesso.' });
       router.replace('/plants');
@@ -296,45 +378,20 @@ export function PlantDetailScreen() {
     }
   };
 
-  const wateringSchedule = schedules.find((item) => item.type === 'WATERING');
-  const fertilizingSchedule = schedules.find((item) => item.type === 'FERTILIZING');
-  const pruningSchedule = schedules.find((item) => item.type === 'PRUNING');
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
 
-  const upcomingRows = [
-    {
-      id: 'watering',
-      type: 'WATERING' as const,
-      title: 'Rega',
-      subtitle: wateringSchedule
-        ? formatDateTimeBr(wateringSchedule.scheduledAt)
-        : 'Sem necessidade programada',
-      badge: wateringSchedule ? 'Pendente' : 'Em dia',
-      isHighlighted: Boolean(wateringSchedule),
-      badgeTone: wateringSchedule ? ('warning' as const) : ('muted' as const),
-    },
-    {
-      id: 'fertilizing',
-      type: 'FERTILIZING' as const,
-      title: 'Adubação',
-      subtitle: fertilizingSchedule
-        ? formatDateTimeBr(fertilizingSchedule.scheduledAt)
-        : 'Sem necessidade programada',
-      badge: fertilizingSchedule ? 'Agendada' : 'Em dia',
-      isHighlighted: false,
-      badgeTone: fertilizingSchedule ? ('primary' as const) : ('muted' as const),
-    },
-    {
-      id: 'pruning',
-      type: 'PRUNING' as const,
-      title: 'Poda',
-      subtitle: pruningSchedule
-        ? formatDateTimeBr(pruningSchedule.scheduledAt)
-        : 'Sem necessidade programada',
-      badge: pruningSchedule ? 'Agendada' : 'Em dia',
-      isHighlighted: false,
-      badgeTone: pruningSchedule ? ('primary' as const) : ('muted' as const),
-    },
-  ];
+  const pendingSchedules = schedules
+    .filter((item) => item.status === 'PENDING')
+    .slice()
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+
+  const todayOrOverdueSchedules = pendingSchedules.filter(
+    (item) => new Date(item.scheduledAt).getTime() <= endOfToday.getTime()
+  );
+  const futureSchedules = pendingSchedules.filter(
+    (item) => new Date(item.scheduledAt).getTime() > endOfToday.getTime()
+  );
 
   return (
     <View style={styles.screen}>
@@ -481,38 +538,73 @@ export function PlantDetailScreen() {
               </View>
             </View>
 
-            <Typography style={styles.sectionTitle}>Próximos cuidados</Typography>
+            <Typography style={styles.sectionTitle}>Cuidados de hoje</Typography>
             <View style={styles.sectionCard}>
-              {upcomingRows.map((row, index) => (
-                <View
-                  key={row.id}
-                  style={[
-                    styles.upcomingRow,
-                    row.isHighlighted && styles.upcomingRowHighlighted,
-                    index < upcomingRows.length - 1 && styles.rowDivider,
-                  ]}>
-                  <SymbolView
-                    accessibilityElementsHidden
-                    importantForAccessibility="no"
-                    name={getCareIcon(row.type)}
-                    size={20}
-                    tintColor={colors.semantic.actionPrimary}
-                  />
-                  <View style={styles.upcomingCopy}>
-                    <Typography style={styles.upcomingTitle}>{row.title}</Typography>
-                    <Typography style={styles.upcomingSubtitle}>{row.subtitle}</Typography>
-                  </View>
-                  <Typography
-                    style={[
-                      styles.upcomingBadge,
-                      row.badgeTone === 'warning' && styles.upcomingBadgeWarning,
-                      row.badgeTone === 'primary' && styles.upcomingBadgePrimary,
-                      row.badgeTone === 'muted' && styles.upcomingBadgeMuted,
-                    ]}>
-                    {row.badge}
+              {todayOrOverdueSchedules.length === 0 ? (
+                <View style={styles.historyEmptyRow}>
+                  <Typography style={styles.historyEmptyText}>
+                    {futureSchedules.length > 0
+                      ? `Tudo em dia por hoje! Próximo cuidado em ${formatDateTimeBr(futureSchedules[0].scheduledAt)}.`
+                      : 'Nenhum cuidado pendente para hoje. Use os botões abaixo para registrar um cuidado agora ou definir um lembrete.'}
                   </Typography>
                 </View>
-              ))}
+              ) : (
+                todayOrOverdueSchedules.map((schedule, index) => {
+                  const statusInfo = getScheduleStatusInfo(schedule.scheduledAt);
+                  const isCompleting = completingScheduleId === schedule.id;
+                  return (
+                    <View
+                      key={schedule.id}
+                      style={[
+                        styles.upcomingRow,
+                        statusInfo.isHighlighted && styles.upcomingRowHighlighted,
+                        index < todayOrOverdueSchedules.length - 1 && styles.rowDivider,
+                      ]}>
+                      <SymbolView
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        name={getCareIcon(schedule.type)}
+                        size={20}
+                        tintColor={colors.semantic.actionPrimary}
+                      />
+                      <View style={styles.upcomingCopy}>
+                        <View style={styles.upcomingTitleRow}>
+                          <Typography style={styles.upcomingTitle}>
+                            {getCareTitle(schedule.type)}
+                          </Typography>
+                          <Typography
+                            style={[
+                              styles.upcomingBadge,
+                              statusInfo.tone === 'warning' && styles.upcomingBadgeWarning,
+                              statusInfo.tone === 'primary' && styles.upcomingBadgePrimary,
+                              statusInfo.tone === 'muted' && styles.upcomingBadgeMuted,
+                            ]}>
+                            {statusInfo.label}
+                          </Typography>
+                        </View>
+                        <Typography style={styles.upcomingSubtitle}>
+                          {formatDateTimeBr(schedule.scheduledAt)}
+                        </Typography>
+                      </View>
+                      <Pressable
+                        accessibilityLabel={`Concluir ${getCareTitle(schedule.type)}`}
+                        accessibilityRole="button"
+                        disabled={Boolean(completingScheduleId)}
+                        onPress={() => void handleCompleteSchedule(schedule.id)}
+                        style={({ pressed }) => [
+                          styles.completeScheduleButton,
+                          pressed && styles.buttonPressed,
+                        ]}>
+                        {isCompleting ? (
+                          <ActivityIndicator color={colors.semantic.actionPrimary} size="small" />
+                        ) : (
+                          <Typography style={styles.completeScheduleText}>Concluir</Typography>
+                        )}
+                      </Pressable>
+                    </View>
+                  );
+                })
+              )}
             </View>
 
             <View style={styles.careActions}>
@@ -520,7 +612,7 @@ export function PlantDetailScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ busy: isLoggingCare, disabled: isLoggingCare }}
                 disabled={isLoggingCare}
-                onPress={() => void handleRegisterCare()}
+                onPress={handleOpenCareModal}
                 style={({ pressed }) => [
                   styles.primaryButton,
                   (pressed || isLoggingCare) && styles.buttonPressed,
@@ -561,50 +653,25 @@ export function PlantDetailScreen() {
               </Pressable>
             </View>
 
-            <Typography style={styles.sectionTitle}>Como cuidar</Typography>
-            <View style={styles.guideList}>
-              {CARE_GUIDE_ITEMS.map((item) => (
-                <View key={item.id} style={styles.guideRow}>
-                  <SymbolView
-                    accessibilityElementsHidden
-                    importantForAccessibility="no"
-                    name={item.icon}
-                    size={20}
-                    tintColor={colors.semantic.actionPrimary}
-                  />
-                  <View style={styles.guideCopy}>
-                    <Typography style={styles.guideTitle}>{item.title}</Typography>
-                    <Typography style={styles.guideDescription}>{item.description}</Typography>
+            {plant.notes?.trim() ? (
+              <>
+                <Typography style={styles.sectionTitle}>Observações</Typography>
+                <View style={styles.sectionCard}>
+                  <View style={styles.guideRow}>
+                    <SymbolView
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      name={{ ios: 'note.text', android: 'notes', web: 'notes' }}
+                      size={20}
+                      tintColor={colors.semantic.actionPrimary}
+                    />
+                    <View style={styles.guideCopy}>
+                      <Typography style={styles.guideDescription}>{plant.notes.trim()}</Typography>
+                    </View>
                   </View>
                 </View>
-              ))}
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                showToast({
-                  type: 'info',
-                  message: 'Guia completo de cuidados disponível em breve.',
-                })
-              }
-              style={styles.guideMoreRow}>
-              <Typography style={styles.guideMoreText}>Ver orientações completas</Typography>
-              <SymbolView
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                size={16}
-                tintColor={colors.semantic.actionPrimary}
-              />
-            </Pressable>
-
-            <View style={styles.disclaimerBox}>
-              <Typography style={styles.disclaimerText}>
-                Orientações ilustrativas. Confirme a espécie e os cuidados em uma fonte botânica
-                confiável.
-              </Typography>
-            </View>
+              </>
+            ) : null}
 
             <View style={styles.sectionHeaderRow}>
               <Typography style={styles.sectionTitleNoMargin}>Clima e sua planta</Typography>
@@ -671,28 +738,153 @@ export function PlantDetailScreen() {
               )}
             </View>
 
-            <Typography style={styles.sectionTitle}>Diário de evolução</Typography>
-            <View style={styles.evolutionGrid}>
-              {EVOLUTION_ENTRIES.map((entry) => (
-                <View key={entry.id} style={styles.evolutionCard}>
-                  <Image
-                    accessibilityLabel={entry.note}
-                    contentFit="cover"
-                    source={entry.image}
-                    style={styles.evolutionImage}
-                  />
-                  <Typography style={styles.evolutionDate}>{entry.date}</Typography>
-                  <Typography style={styles.evolutionNote}>{entry.note}</Typography>
+            <View style={styles.sectionHeaderRow}>
+              <Typography style={styles.sectionTitleNoMargin}>Diário de evolução</Typography>
+              {evolutionEntries.length > 1 ? (
+                <View style={styles.orderToggleGroup}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setEvolutionOrder('desc')}
+                    style={[
+                      styles.orderChip,
+                      evolutionOrder === 'desc' && styles.orderChipSelected,
+                    ]}>
+                    <Typography
+                      style={[
+                        styles.orderChipText,
+                        evolutionOrder === 'desc' && styles.orderChipTextSelected,
+                      ]}>
+                      Mais recentes
+                    </Typography>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setEvolutionOrder('asc')}
+                    style={[
+                      styles.orderChip,
+                      evolutionOrder === 'asc' && styles.orderChipSelected,
+                    ]}>
+                    <Typography
+                      style={[
+                        styles.orderChipText,
+                        evolutionOrder === 'asc' && styles.orderChipTextSelected,
+                      ]}>
+                      Mais antigos
+                    </Typography>
+                  </Pressable>
                 </View>
-              ))}
+              ) : null}
             </View>
+            {evolutionEntries.length === 0 ? (
+              <View style={styles.sectionCard}>
+                <View style={styles.historyEmptyRow}>
+                  <Typography style={styles.historyEmptyText}>
+                    Nenhum registro no diário ainda. Adicione uma foto ou anotação para acompanhar
+                    o crescimento da sua planta ao longo do tempo.
+                  </Typography>
+                </View>
+              </View>
+            ) : (
+              <>
+                <View style={styles.evolutionGrid}>
+                  {(showAllEvolution
+                    ? evolutionEntries
+                    : evolutionEntries.slice(0, EVOLUTION_PREVIEW_LIMIT)
+                  ).map((entry) => {
+                    const photoSource = resolvePlantAssetUrl(entry.photoUrl);
+                    return (
+                      <View key={entry.id} style={styles.evolutionCard}>
+                        {photoSource ? (
+                          <Image
+                            accessibilityLabel={entry.description}
+                            contentFit="cover"
+                            source={{ uri: photoSource }}
+                            style={styles.evolutionImage}
+                          />
+                        ) : (
+                          <View style={styles.evolutionImageFallback}>
+                            <SymbolView
+                              accessibilityElementsHidden
+                              importantForAccessibility="no"
+                              name={{ ios: 'leaf', android: 'eco', web: 'eco' }}
+                              size={24}
+                              tintColor={colors.semantic.actionPrimary}
+                            />
+                          </View>
+                        )}
+                        <View style={styles.evolutionMetaRow}>
+                          <Typography style={styles.evolutionDate}>
+                            {formatDateBr(entry.entryDate)}
+                          </Typography>
+                          <View style={styles.evolutionCardActions}>
+                            <Pressable
+                              accessibilityLabel={`Editar registro de ${formatDateBr(entry.entryDate)}`}
+                              accessibilityRole="button"
+                              hitSlop={6}
+                              onPress={() =>
+                                router.push({
+                                  pathname: '/add-evolution',
+                                  params: {
+                                    plantId: plant.id,
+                                    plantName: plant.name,
+                                    entryId: entry.id,
+                                  },
+                                })
+                              }
+                              style={styles.evolutionActionButton}>
+                              <SymbolView
+                                accessibilityElementsHidden
+                                importantForAccessibility="no"
+                                name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                                size={15}
+                                tintColor={colors.semantic.actionPrimary}
+                              />
+                            </Pressable>
+                            <Pressable
+                              accessibilityLabel={`Excluir registro de ${formatDateBr(entry.entryDate)}`}
+                              accessibilityRole="button"
+                              hitSlop={6}
+                              onPress={() => setEntryToDelete(entry)}
+                              style={styles.evolutionActionButton}>
+                              <SymbolView
+                                accessibilityElementsHidden
+                                importantForAccessibility="no"
+                                name={{ ios: 'trash', android: 'delete_outline', web: 'delete_outline' }}
+                                size={15}
+                                tintColor={colors.semantic.textMuted}
+                              />
+                            </Pressable>
+                          </View>
+                        </View>
+                        <Typography numberOfLines={3} style={styles.evolutionNote}>
+                          {entry.description}
+                        </Typography>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                {evolutionEntries.length > EVOLUTION_PREVIEW_LIMIT ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowAllEvolution((current) => !current)}
+                    style={styles.seeAllButton}>
+                    <Typography style={styles.seeAllText}>
+                      {showAllEvolution
+                        ? 'Ver menos'
+                        : `Ver todos (${evolutionEntries.length})`}
+                    </Typography>
+                  </Pressable>
+                ) : null}
+              </>
+            )}
 
             <Pressable
               accessibilityRole="button"
               onPress={() =>
-                showToast({
-                  type: 'info',
-                  message: 'Novo registro de evolução disponível em breve.',
+                router.push({
+                  pathname: '/add-evolution',
+                  params: { plantId: plant.id, plantName: plant.name },
                 })
               }
               style={({ pressed }) => [
@@ -708,7 +900,6 @@ export function PlantDetailScreen() {
               />
               <Typography style={styles.outlineButtonText}>Adicionar registro</Typography>
             </Pressable>
-            <Typography style={styles.captionNote}>Fotos e anotações ilustrativas.</Typography>
 
             <Typography style={styles.sectionTitle}>Histórico de cuidados</Typography>
             <View style={styles.sectionCard}>
@@ -836,6 +1027,138 @@ export function PlantDetailScreen() {
                   <ActivityIndicator color={colors.semantic.textInverse} size="small" />
                 ) : (
                   <Typography style={styles.confirmDeleteText}>Excluir</Typography>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeletingEntry) {
+            setEntryToDelete(null);
+          }
+        }}
+        transparent
+        visible={entryToDelete !== null}>
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmDialog}>
+            <Typography style={styles.confirmTitle}>Excluir registro</Typography>
+            <Typography style={styles.confirmMessage}>
+              Tem certeza que deseja excluir este registro do diário de evolução? Esta ação não
+              pode ser desfeita.
+            </Typography>
+
+            <View style={styles.confirmActions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isDeletingEntry}
+                onPress={() => setEntryToDelete(null)}
+                style={({ pressed }) => [
+                  styles.confirmCancelButton,
+                  pressed && styles.buttonPressed,
+                ]}>
+                <Typography style={styles.confirmCancelText}>Cancelar</Typography>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ busy: isDeletingEntry, disabled: isDeletingEntry }}
+                disabled={isDeletingEntry}
+                onPress={() => void handleConfirmDeleteEntry()}
+                style={({ pressed }) => [
+                  styles.confirmDeleteButton,
+                  (pressed || isDeletingEntry) && styles.buttonPressed,
+                ]}>
+                {isDeletingEntry ? (
+                  <ActivityIndicator color={colors.semantic.textInverse} size="small" />
+                ) : (
+                  <Typography style={styles.confirmDeleteText}>Excluir</Typography>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isLoggingCare) {
+            setIsCareModalVisible(false);
+          }
+        }}
+        transparent
+        visible={isCareModalVisible}>
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmDialog}>
+            <Typography style={styles.confirmTitle}>Registrar cuidado</Typography>
+            <Typography style={styles.confirmMessage}>
+              Selecione qual cuidado foi realizado para atualizar o histórico e agendamentos.
+            </Typography>
+
+            <View style={styles.careOptionsList}>
+              {CARE_TYPE_OPTIONS.map((option) => {
+                const isSelected = selectedCareType === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
+                    disabled={isLoggingCare}
+                    onPress={() => setSelectedCareType(option.id)}
+                    style={[
+                      styles.careOptionRow,
+                      isSelected && styles.careOptionRowSelected,
+                    ]}>
+                    <SymbolView
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      name={getCareIcon(option.id)}
+                      size={18}
+                      tintColor={
+                        isSelected ? colors.semantic.actionPrimary : colors.semantic.textSecondary
+                      }
+                    />
+                    <Typography
+                      style={[
+                        styles.careOptionLabel,
+                        isSelected && styles.careOptionLabelSelected,
+                      ]}>
+                      {option.label}
+                    </Typography>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.confirmActions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isLoggingCare}
+                onPress={() => setIsCareModalVisible(false)}
+                style={({ pressed }) => [
+                  styles.confirmCancelButton,
+                  pressed && styles.buttonPressed,
+                ]}>
+                <Typography style={styles.confirmCancelText}>Cancelar</Typography>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ busy: isLoggingCare, disabled: isLoggingCare }}
+                disabled={isLoggingCare}
+                onPress={() => void handleConfirmRegisterCare()}
+                style={({ pressed }) => [
+                  styles.confirmPrimaryButton,
+                  (pressed || isLoggingCare) && styles.buttonPressed,
+                ]}>
+                {isLoggingCare ? (
+                  <ActivityIndicator color={colors.semantic.textInverse} size="small" />
+                ) : (
+                  <Typography style={styles.confirmDeleteText}>Confirmar</Typography>
                 )}
               </Pressable>
             </View>
@@ -1030,6 +1353,25 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  upcomingTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  completeScheduleButton: {
+    minHeight: 32,
+    minWidth: 74,
+    paddingHorizontal: 10,
+    borderRadius: radius.full,
+    backgroundColor: colors.semantic.actionSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  completeScheduleText: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.xs,
+  },
   upcomingTitle: {
     color: colors.green[800],
     fontFamily: typography.fontFamily.semibold,
@@ -1187,10 +1529,12 @@ const styles = StyleSheet.create({
   },
   evolutionGrid: {
     flexDirection: 'row',
-    gap: 12,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 14,
   },
   evolutionCard: {
-    flex: 1,
+    width: '48%',
     gap: 6,
   },
   evolutionImage: {
@@ -1198,6 +1542,68 @@ const styles = StyleSheet.create({
     height: 112,
     borderRadius: radius.lg,
     backgroundColor: colors.green[50],
+  },
+  evolutionImageFallback: {
+    width: '100%',
+    height: 112,
+    borderRadius: radius.lg,
+    backgroundColor: colors.green[50],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orderToggleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  orderChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.semantic.border,
+    backgroundColor: colors.semantic.surface,
+  },
+  orderChipSelected: {
+    borderColor: colors.semantic.actionPrimary,
+    backgroundColor: colors.green[50],
+  },
+  orderChipText: {
+    color: colors.semantic.textMuted,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.xs,
+  },
+  orderChipTextSelected: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+  },
+  seeAllButton: {
+    marginTop: 10,
+    alignSelf: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  seeAllText: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.sm,
+  },
+  evolutionMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  evolutionCardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  evolutionActionButton: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   evolutionDate: {
     color: colors.semantic.textMuted,
@@ -1370,5 +1776,41 @@ const styles = StyleSheet.create({
     color: colors.semantic.textInverse,
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.md,
+  },
+  careOptionsList: {
+    gap: 8,
+  },
+  careOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.semantic.border,
+    backgroundColor: colors.semantic.surfaceSecondary,
+  },
+  careOptionRowSelected: {
+    borderColor: colors.semantic.actionPrimary,
+    backgroundColor: colors.green[50],
+  },
+  careOptionLabel: {
+    color: colors.semantic.textPrimary,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.md,
+  },
+  careOptionLabelSelected: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+  },
+  confirmPrimaryButton: {
+    minHeight: 42,
+    minWidth: 104,
+    paddingHorizontal: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.semantic.actionPrimary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

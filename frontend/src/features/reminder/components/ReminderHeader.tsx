@@ -6,9 +6,10 @@ import { colors, typography } from '@/theme';
 
 interface ReminderHeaderProps {
   onBack: () => void;
+  title?: string;
 }
 
-export function ReminderHeader({ onBack }: ReminderHeaderProps) {
+export function ReminderHeader({ onBack, title = 'Definir lembrete' }: ReminderHeaderProps) {
   return (
     <View style={styles.header}>
       <Pressable
@@ -24,7 +25,7 @@ export function ReminderHeader({ onBack }: ReminderHeaderProps) {
         />
       </Pressable>
       <Typography accessibilityRole="header" style={styles.pageTitle}>
-        Definir lembrete
+        {title}
       </Typography>
     </View>
   );

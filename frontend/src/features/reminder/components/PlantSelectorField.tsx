@@ -12,6 +12,7 @@ interface PlantSelectorFieldProps {
   selectedPlantId: string;
   onSelectPlant: (plantId: string) => void;
   error?: string | null;
+  disabled?: boolean;
 }
 
 export function PlantSelectorField({
@@ -19,6 +20,7 @@ export function PlantSelectorField({
   selectedPlantId,
   onSelectPlant,
   error,
+  disabled = false,
 }: PlantSelectorFieldProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -29,11 +31,20 @@ export function PlantSelectorField({
     <View style={styles.section}>
       <Typography style={styles.label}>Planta</Typography>
       <Pressable
-        accessibilityHint="Expande ou recolhe a lista de plantas para selecionar"
+        accessibilityHint={
+          disabled
+            ? 'A planta do lembrete não pode ser alterada durante a edição'
+            : 'Expande ou recolhe a lista de plantas para selecionar'
+        }
         accessibilityLabel={`Planta selecionada: ${displayLabel}`}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((current) => !current)}
+        accessibilityState={{ disabled, expanded: disabled ? false : expanded }}
+        disabled={disabled}
+        onPress={() => {
+          if (!disabled) {
+            setExpanded((current) => !current);
+          }
+        }}
         style={[styles.field, Boolean(error) && styles.fieldError]}>
         <SymbolView
           name={{ ios: 'leaf', android: 'eco', web: 'eco' }}
@@ -45,15 +56,17 @@ export function PlantSelectorField({
           style={[styles.fieldValue, !selectedPlant && styles.placeholderValue]}>
           {displayLabel}
         </Typography>
-        <SymbolView
-          name={
-            expanded
-              ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' }
-              : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }
-          }
-          size={16}
-          tintColor={colors.semantic.actionPrimary}
-        />
+        {!disabled ? (
+          <SymbolView
+            name={
+              expanded
+                ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' }
+                : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }
+            }
+            size={16}
+            tintColor={colors.semantic.actionPrimary}
+          />
+        ) : null}
       </Pressable>
 
       {expanded ? (

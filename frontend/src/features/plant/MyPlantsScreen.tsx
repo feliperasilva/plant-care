@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
 import { Typography } from '@/components/ui/Typography';
+import { useAuth } from '@/features/auth/AuthContext';
 import { HomeBottomNavigation } from '@/features/home/components/HomeBottomNavigation';
 import { toApiError } from '@/services/api/errors';
 import {
@@ -43,6 +44,7 @@ const ENVIRONMENT_LABELS: Record<PlantEnvironment, string> = {
 export function MyPlantsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isAuthenticated, isRestoring } = useAuth();
   const localPlantPhotos = useLocalPlantPhotos();
 
   const [plants, setPlants] = useState<PlantDto[]>([]);
@@ -65,6 +67,10 @@ export function MyPlantsScreen() {
 
   const loadPlants = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
+      if (isRestoring || !isAuthenticated) {
+        return;
+      }
+
       const currentRequestId = ++requestIdRef.current;
 
       if (mode === 'refresh') {
@@ -106,8 +112,14 @@ export function MyPlantsScreen() {
         }
       }
     },
-    [debouncedSearch, healthFilter]
+    [debouncedSearch, healthFilter, isAuthenticated, isRestoring]
   );
+
+  useEffect(() => {
+    if (!isRestoring && !isAuthenticated) {
+      router.replace('/login');
+    }
+  }, [isAuthenticated, isRestoring, router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -240,6 +252,13 @@ export function MyPlantsScreen() {
                 ? 'Tente ajustar a busca ou o filtro selecionado.'
                 : 'Cadastre sua primeira planta para começar a acompanhar seus cuidados.'}
             </Typography>
+            {!debouncedSearch && healthFilter === 'ALL' ? (
+              <Button
+                onPress={() => router.push('/add-plant')}
+                style={styles.emptyCtaButton}
+                title="Adicionar planta"
+              />
+            ) : null}
           </View>
         ) : (
           <View style={styles.list}>
@@ -482,6 +501,9 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.fontSize.md,
     lineHeight: 20,
+  },
+  emptyCtaButton: {
+    marginTop: spacing.sm,
   },
   list: {
     marginTop: 16,
