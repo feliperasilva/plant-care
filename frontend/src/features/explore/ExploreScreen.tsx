@@ -9,9 +9,15 @@ import { Typography } from '@/components/ui/Typography';
 import { HomeBottomNavigation } from '@/features/home/components/HomeBottomNavigation';
 import { colors, radius, spacing, typography } from '@/theme';
 
+import { FloristsEmptyState } from './components/FloristsEmptyState';
 import { EXPLORE_FLORISTS_DEMO } from './data/floristsDemoData';
+import type { FloristItem } from './types';
 
-export function ExploreScreen() {
+interface ExploreScreenProps {
+  florists?: readonly FloristItem[];
+}
+
+export function ExploreScreen({ florists = EXPLORE_FLORISTS_DEMO }: ExploreScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
@@ -19,14 +25,15 @@ export function ExploreScreen() {
   const filteredFlorists = useMemo(() => {
     const normalized = searchQuery.trim().toLowerCase();
     if (!normalized) {
-      return EXPLORE_FLORISTS_DEMO;
+      return florists;
     }
 
-    return EXPLORE_FLORISTS_DEMO.filter((florist) =>
+    return florists.filter((florist) =>
       florist.name.toLowerCase().includes(normalized)
     );
-  }, [searchQuery]);
+  }, [florists, searchQuery]);
 
+  const hasBaseFlorists = florists.length > 0;
   const countLabel =
     filteredFlorists.length === 1
       ? '1 floricultura'
@@ -105,71 +112,75 @@ export function ExploreScreen() {
           ) : null}
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Typography style={styles.sectionTitle}>Lojas disponíveis</Typography>
-          <Typography color="textMuted" style={styles.countText}>
-            {countLabel}
-          </Typography>
-        </View>
-
-        {filteredFlorists.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Typography style={styles.emptyTitle}>Nenhuma floricultura encontrada</Typography>
-            <Typography color="textSecondary" style={styles.emptyDescription}>
-              Tente buscar por outro nome ou limpe o filtro.
-            </Typography>
-          </View>
+        {!hasBaseFlorists ? (
+          <FloristsEmptyState />
         ) : (
-          <View style={styles.list}>
-            {filteredFlorists.map((florist) => (
-              <Card key={florist.id} style={styles.floristCard}>
-                <View
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  style={styles.floristIcon}>
-                  <SymbolView
-                    name={{
-                      ios: 'house.fill',
-                      android: 'home_and_garden',
-                      web: 'home_and_garden',
-                    }}
-                    size={26}
-                    tintColor={colors.green[600]}
-                  />
-                </View>
+          <>
+            <View style={styles.sectionHeader}>
+              <Typography style={styles.sectionTitle}>Lojas disponíveis</Typography>
+              <Typography color="textMuted" style={styles.countText}>
+                {countLabel}
+              </Typography>
+            </View>
 
-                <View style={styles.floristDetails}>
-                  <Typography style={styles.floristName}>{florist.name}</Typography>
-                  <View style={styles.locationRow}>
-                    <SymbolView
-                      name={{
-                        ios: 'mappin.and.ellipse',
-                        android: 'location_on',
-                        web: 'location_on',
-                      }}
-                      size={15}
-                      tintColor={colors.green[600]}
-                    />
-                    <Typography style={styles.location}>{florist.locationLabel}</Typography>
-                  </View>
-                </View>
+            {filteredFlorists.length === 0 ? (
+              <FloristsEmptyState
+                description="Tente buscar por outro nome ou limpe o filtro."
+                title="Nenhuma floricultura encontrada"
+              />
+            ) : (
+              <View style={styles.list}>
+                {filteredFlorists.map((florist) => (
+                  <Card key={florist.id} style={styles.floristCard}>
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      style={styles.floristIcon}>
+                      <SymbolView
+                        name={{
+                          ios: 'house.fill',
+                          android: 'home_and_garden',
+                          web: 'home_and_garden',
+                        }}
+                        size={26}
+                        tintColor={colors.green[600]}
+                      />
+                    </View>
 
-                <View
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  style={styles.arrowContainer}>
-                  <SymbolView
-                    name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-                    size={20}
-                    tintColor={colors.green[600]}
-                  />
-                </View>
-              </Card>
-            ))}
-          </View>
+                    <View style={styles.floristDetails}>
+                      <Typography style={styles.floristName}>{florist.name}</Typography>
+                      <View style={styles.locationRow}>
+                        <SymbolView
+                          name={{
+                            ios: 'mappin.and.ellipse',
+                            android: 'location_on',
+                            web: 'location_on',
+                          }}
+                          size={15}
+                          tintColor={colors.green[600]}
+                        />
+                        <Typography style={styles.location}>{florist.locationLabel}</Typography>
+                      </View>
+                    </View>
+
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      style={styles.arrowContainer}>
+                      <SymbolView
+                        name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
+                        size={20}
+                        tintColor={colors.green[600]}
+                      />
+                    </View>
+                  </Card>
+                ))}
+              </View>
+            )}
+
+            <Typography style={styles.disclosure}>Dados fictícios para demonstração.</Typography>
+          </>
         )}
-
-        <Typography style={styles.disclosure}>Dados fictícios para demonstração.</Typography>
       </ScrollView>
 
       <HomeBottomNavigation activeTab="explore" bottomInset={insets.bottom} />
@@ -321,25 +332,5 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.fontSize.xs,
     lineHeight: 15,
-  },
-  emptyCard: {
-    marginTop: 12,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.semantic.border,
-    backgroundColor: colors.semantic.surfaceSecondary,
-    padding: 20,
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyTitle: {
-    color: colors.green[800],
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: typography.fontSize.md,
-  },
-  emptyDescription: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.sm,
-    textAlign: 'center',
   },
 });
