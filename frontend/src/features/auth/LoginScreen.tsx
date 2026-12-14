@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -31,7 +31,8 @@ import { LoginTextField } from './components/LoginTextField';
 export function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const compactness = Math.min(1, Math.max(0, (844 - height) / 104));
+  const usableHeight = Math.max(0, height - insets.top - insets.bottom);
+  const compactness = Math.min(1, Math.max(0, (780 - usableHeight) / 140));
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
   const { login } = useAuth();
@@ -44,19 +45,6 @@ export function LoginScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSubscription = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
-    const hideSubscription = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
-
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
-  }, []);
 
   const handleLogin = async () => {
     if (isLoading) {
@@ -100,7 +88,7 @@ export function LoginScreen() {
 
   return (
     <View style={styles.screen}>
-      <AuthDecorations isKeyboardVisible={isKeyboardVisible} variant="login" />
+      <AuthDecorations variant="login" />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -109,9 +97,9 @@ export function LoginScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              justifyContent: compactness > 0 ? 'center' : 'flex-start',
-              paddingTop: Math.max(space(82, 52), insets.top + space(23, 16)),
-              paddingBottom: Math.max(space(84, 40), insets.bottom + space(50, 24)),
+              justifyContent: 'flex-start',
+              paddingTop: insets.top + space(48, 20),
+              paddingBottom: insets.bottom + space(40, 24),
             },
           ]}
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -119,19 +107,21 @@ export function LoginScreen() {
           showsVerticalScrollIndicator={false}
           style={styles.scrollView}>
           <View style={styles.content}>
-            <LoginBrand scale={1 - compactness * 0.1} style={{ marginBottom: space(51, 32) }} />
+            <LoginBrand scale={1 - compactness * 0.12} style={{ marginBottom: space(36, 20) }} />
+
+            <View style={[styles.accentDivider, { marginBottom: space(20, 14) }]} />
 
             <Typography style={styles.title} variant="title">
               Bem-vindo de Volta!
             </Typography>
             <Typography
               color="textSecondary"
-              style={[styles.supportingText, { marginTop: space(15, 12) }]}
+              style={[styles.supportingText, { marginTop: space(10, 8) }]}
               variant="bodySmall">
               Faça login para acessar suas plantas,{'\n'}cuidados e lembretes
             </Typography>
 
-            <View style={{ marginTop: space(30, 24) }}>
+            <View style={{ marginTop: space(32, 24) }}>
               <LoginTextField
                 ref={emailInputRef}
                 accessibilityLabel="E-mail"
@@ -299,12 +289,18 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 342,
   },
+  accentDivider: {
+    width: 32,
+    height: 3,
+    borderRadius: 999,
+    backgroundColor: colors.primary.accent,
+  },
   title: {
     color: colors.green[800],
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize['2xl'],
     lineHeight: 31.2,
-    letterSpacing: typography.letterSpacing.normal,
+    letterSpacing: typography.letterSpacing.tight,
   },
   supportingText: {
     fontFamily: typography.fontFamily.regular,

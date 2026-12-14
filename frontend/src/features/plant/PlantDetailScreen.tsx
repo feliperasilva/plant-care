@@ -18,6 +18,7 @@ import { FeedbackBanner } from '@/components/ui/FeedbackBanner';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { useAuth } from '@/features/auth/AuthContext';
+import { syncCompletedScheduleNotification } from '@/features/reminder/data/reminderStore';
 import { toApiError } from '@/services/api/errors';
 import { getDeviceWeatherLocation } from '@/services/location/deviceLocation';
 import {
@@ -245,7 +246,7 @@ export function PlantDetailScreen() {
   );
 
   const handleBack = () => {
-    router.replace('/plants');
+    router.navigate('/plants');
   };
 
   const handleOpenCareModal = () => {
@@ -264,7 +265,12 @@ export function PlantDetailScreen() {
         (item) => item.status === 'PENDING' && item.type === selectedCareType
       );
       if (matchingSchedule) {
-        await completeCareSchedule(matchingSchedule.id);
+        const result = await completeCareSchedule(matchingSchedule.id);
+        await syncCompletedScheduleNotification({
+          completedScheduleId: matchingSchedule.id,
+          nextSchedule: result?.nextSchedule ?? null,
+          plantName: plant?.name ?? '',
+        });
       } else {
         await createPlantCareLog(plantId, {
           type: selectedCareType,
@@ -293,6 +299,11 @@ export function PlantDetailScreen() {
     setCompletingScheduleId(scheduleId);
     try {
       const result = await completeCareSchedule(scheduleId);
+      await syncCompletedScheduleNotification({
+        completedScheduleId: scheduleId,
+        nextSchedule: result?.nextSchedule ?? null,
+        plantName: plant?.name ?? '',
+      });
       setSchedules((current) => {
         const withoutCompleted = current.filter((item) => item.id !== scheduleId);
         return result?.nextSchedule
@@ -366,7 +377,7 @@ export function PlantDetailScreen() {
       await setLocalPlantPhoto(plant.id, null);
       setIsDeleteModalVisible(false);
       showToast({ type: 'success', message: 'Planta excluída com sucesso.' });
-      router.replace('/plants');
+      router.navigate('/plants');
     } catch (error) {
       showToast({
         type: 'error',

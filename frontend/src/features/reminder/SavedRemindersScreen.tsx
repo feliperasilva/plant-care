@@ -88,37 +88,48 @@ export function SavedRemindersScreen() {
       const plantsResponse = await listPlants({ page: 1, limit: 50 });
       const scheduleGroups = await Promise.all(
         plantsResponse.items.map(async (plant) => {
-          const schedules = await listPlantCareSchedules(plant.id);
-          return schedules.map((schedule): SavedReminder => {
-            const scheduledDate = new Date(schedule.scheduledAt);
-            const intervalDays = schedule.recurrenceIntervalDays ?? 3;
-            const isWholeWeeks =
-              schedule.recurrenceType === 'CUSTOM_DAYS' &&
-              intervalDays >= 7 &&
-              intervalDays % 7 === 0;
+          const schedules = await listPlantCareSchedules(plant.id, 'ALL');
+          return schedules
+            .filter((schedule) => schedule.status !== 'CANCELLED')
+            .map((schedule): SavedReminder => {
+              const scheduledDate = new Date(schedule.scheduledAt);
+              const intervalDays = schedule.recurrenceIntervalDays ?? 3;
+              const isWholeWeeks =
+                schedule.recurrenceType === 'CUSTOM_DAYS' &&
+                intervalDays >= 7 &&
+                intervalDays % 7 === 0;
+              const isCompleted = schedule.status === 'COMPLETED';
 
-            return {
-              id: schedule.id,
-              scheduleId: schedule.id,
-              notificationId: null,
-              plantId: plant.id,
-              plantName: plant.name,
-              careType: mapApiCareType(schedule.type),
-              dateIso: scheduledDate.toISOString(),
-              timeHour: scheduledDate.getHours(),
-              timeMinute: scheduledDate.getMinutes(),
-              recurrence: mapApiRecurrence(schedule.recurrenceType),
-              customRecurrence: isWholeWeeks
-                ? { interval: intervalDays / 7, unit: 'weeks' }
-                : { interval: intervalDays, unit: 'days' },
-              notificationsEnabled: true,
-              createdAt: schedule.createdAt ?? schedule.scheduledAt,
-            };
-          });
+              return {
+                id: schedule.id,
+                scheduleId: schedule.id,
+                notificationId: null,
+                status: isCompleted ? 'COMPLETED' : 'PENDING',
+                plantId: plant.id,
+                plantName: plant.name,
+                careType: mapApiCareType(schedule.type),
+                dateIso: scheduledDate.toISOString(),
+                timeHour: scheduledDate.getHours(),
+                timeMinute: scheduledDate.getMinutes(),
+                recurrence: mapApiRecurrence(schedule.recurrenceType),
+                customRecurrence: isWholeWeeks
+                  ? { interval: intervalDays / 7, unit: 'weeks' }
+                  : { interval: intervalDays, unit: 'days' },
+                notificationsEnabled: !isCompleted,
+                createdAt: schedule.createdAt ?? schedule.scheduledAt,
+              };
+            });
         })
       );
 
-      await syncRemindersFromBackend(scheduleGroups.flat());
+      const sorted = scheduleGroups.flat().sort((a, b) => {
+        if (a.status !== b.status) {
+          return a.status === 'COMPLETED' ? 1 : -1;
+        }
+        return new Date(a.dateIso).getTime() - new Date(b.dateIso).getTime();
+      });
+
+      await syncRemindersFromBackend(sorted);
     } catch {
       // Keep cached reminders if background sync fails.
     }
@@ -271,17 +282,24 @@ export function SavedRemindersScreen() {
               return (
                 <View key={item.id} style={styles.card}>
                   <View style={styles.cardTop}>
-                    <View style={styles.careBadge}>
-                      <SymbolView
-                        name={{
-                          ios: careOption.iosSymbol,
-                          android: careOption.materialSymbol,
-                          web: careOption.materialSymbol,
-                        }}
-                        size={16}
-                        tintColor={colors.semantic.actionPrimary}
-                      />
-                      <Typography style={styles.careBadgeText}>{careOption.label}</Typography>
+                    <View style={styles.badgeRow}>
+                      <View style={styles.careBadge}>
+                        <SymbolView
+                          name={{
+                            ios: careOption.iosSymbol,
+                            android: careOption.materialSymbol,
+                            web: careOption.materialSymbol,
+                          }}
+                          size={16}
+                          tintColor={colors.semantic.actionPrimary}
+                        />
+                        <Typography style={styles.careBadgeText}>{careOption.label}</Typography>
+                      </View>
+                      {item.status === 'COMPLETED' ? (
+                        <View style={styles.completedBadge}>
+                          <Typography style={styles.completedBadgeText}>Concluído</Typography>
+                        </View>
+                      ) : null}
                     </View>
 
                     <View style={styles.cardActions}>
@@ -353,21 +371,23 @@ export function SavedRemindersScreen() {
                     </View>
                   </View>
 
-                  <Pressable
-                    accessibilityLabel={`Notificações para ${item.plantName}`}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: item.notificationsEnabled }}
-                    onPress={() => void handleToggleNotification(item)}
-                    style={styles.notifyRow}>
-                    <Typography style={styles.notifyLabel}>Receber notificação</Typography>
-                    <View
-                      style={[
-                        styles.switchTrack,
-                        item.notificationsEnabled ? styles.switchTrackOn : styles.switchTrackOff,
-                      ]}>
-                      <View style={styles.switchThumb} />
-                    </View>
-                  </Pressable>
+                  {item.status !== 'COMPLETED' ? (
+                    <Pressable
+                      accessibilityLabel={`Notificações para ${item.plantName}`}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: item.notificationsEnabled }}
+                      onPress={() => void handleToggleNotification(item)}
+                      style={styles.notifyRow}>
+                      <Typography style={styles.notifyLabel}>Receber notificação</Typography>
+                      <View
+                        style={[
+                          styles.switchTrack,
+                          item.notificationsEnabled ? styles.switchTrackOn : styles.switchTrackOff,
+                        ]}>
+                        <View style={styles.switchThumb} />
+                      </View>
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })}
@@ -451,6 +471,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  completedBadge: {
+    backgroundColor: colors.green[50],
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.green[200],
+  },
+  completedBadgeText: {
+    color: colors.green[800],
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.xs,
   },
   careBadge: {
     flexDirection: 'row',

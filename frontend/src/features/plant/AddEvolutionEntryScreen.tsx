@@ -149,15 +149,15 @@ export function AddEvolutionEntryScreen() {
 
   const handleBack = () => {
     if (plantId) {
-      router.replace({ pathname: '/plant-detail', params: { id: plantId } });
+      router.navigate({ pathname: '/plant-detail', params: { id: plantId } });
       return;
     }
-    router.replace('/plants');
+    router.navigate('/plants');
   };
 
   const handleTakePhoto = async () => {
     try {
-      const result = await pickImageFromCamera([4, 3]);
+      const result = await pickImageFromCamera([4, 3], false);
       if (result.permissionDenied) {
         showToast({
           type: 'error',
@@ -178,7 +178,7 @@ export function AddEvolutionEntryScreen() {
 
   const handlePickFromGallery = async () => {
     try {
-      const result = await pickImageFromGallery([4, 3]);
+      const result = await pickImageFromGallery([4, 3], false);
       if (result.permissionDenied) {
         showToast({
           type: 'error',
