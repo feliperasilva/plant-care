@@ -1,11 +1,19 @@
-export type CareTaskKind = 'watering' | 'misting';
+export type CareTaskKind =
+  | 'watering'
+  | 'misting'
+  | 'fertilizing'
+  | 'pruning'
+  | 'repotting'
+  | 'other';
 
 export type CareTaskDemo = {
   id: string;
+  plantId?: string;
   plantName: string;
   taskLabel: string;
   kind: CareTaskKind;
   imageSource: number;
+  imageUri?: string | null;
 };
 
 export type FloristDemo = {

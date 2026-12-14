@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '@/features/auth/AuthContext';
+import { hydrateLocalPlantPhotos, useLocalPlantPhotos } from '@/features/plant/plantPhotoStore';
 import { toApiError } from '@/services/api/errors';
 import {
   type CareType,
@@ -53,21 +54,46 @@ function formatPendingTasksLabel(count: number): string {
   return `${count} pendentes`;
 }
 
-function mapCareItemToView(item: HomeCareItemDto): CareTaskDemo {
-  const kind: CareTaskKind = item.type === 'MISTING' ? 'misting' : 'watering';
+function mapCareTypeToKind(type: CareType): CareTaskKind {
+  switch (type) {
+    case 'WATERING':
+      return 'watering';
+    case 'MISTING':
+      return 'misting';
+    case 'FERTILIZING':
+      return 'fertilizing';
+    case 'PRUNING':
+      return 'pruning';
+    case 'REPOTTING':
+      return 'repotting';
+    default:
+      return 'other';
+  }
+}
+
+function mapCareItemToView(
+  item: HomeCareItemDto,
+  localPhotos: Record<string, string>
+): CareTaskDemo {
+  const kind = mapCareTypeToKind(item.type);
   const baseLabel = CARE_TYPE_LABELS[item.type] ?? 'Cuidado agendado';
   const taskLabel = item.isOverdue ? `${baseLabel} · Atrasado` : baseLabel;
 
   return {
     id: item.id,
+    plantId: item.plantId,
     plantName: item.plantName,
     taskLabel,
     kind,
     imageSource: kind === 'misting' ? DEFAULT_MISTING_IMAGE : DEFAULT_PLANT_IMAGE,
+    imageUri: localPhotos[item.plantId] ?? null,
   };
 }
 
-function mapHomeResponseToView(response: HomeResponseDto): HomeViewData {
+function mapHomeResponseToView(
+  response: HomeResponseDto,
+  localPhotos: Record<string, string>
+): HomeViewData {
   const combinedTasks = [...response.tasks.overdue, ...response.tasks.today];
   const firstFlorist = response.featuredFlorists.items[0] ?? null;
 
@@ -80,12 +106,16 @@ function mapHomeResponseToView(response: HomeResponseDto): HomeViewData {
     ? (response.weather.condition ?? 'Previsão disponível')
     : 'Permita o acesso à localização para ver o clima da sua região.';
 
+  const tasksTodayTotal = response.tasks.summary?.total ?? combinedTasks.length;
+
   return {
     greetingName: response.greeting.userName.trim() || 'Visitante',
     plantsCount: formatTwoDigits(response.garden.plantsCount),
-    tasksTodayCount: formatTwoDigits(response.garden.todayTasksCount),
-    pendingTasksLabel: formatPendingTasksLabel(response.garden.pendingTasksCount),
-    careTasks: combinedTasks.map(mapCareItemToView),
+    tasksTodayCount: formatTwoDigits(tasksTodayTotal),
+    pendingTasksLabel: formatPendingTasksLabel(
+      Math.max(response.garden.pendingTasksCount, tasksTodayTotal)
+    ),
+    careTasks: combinedTasks.map((item) => mapCareItemToView(item, localPhotos)),
     florist: firstFlorist
       ? {
           name: firstFlorist.name,
@@ -125,13 +155,16 @@ async function fetchHomeWithDeviceLocation(): Promise<HomeResponseDto> {
 
 export function useHomeData() {
   const { isAuthenticated, isRestoring } = useAuth();
+  const localPhotos = useLocalPlantPhotos();
   const [rawData, setRawData] = useState<HomeResponseDto | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const isRefreshingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const loadHome = useCallback(async (isRefreshCall = false) => {
     if (isRefreshCall) {
+      isRefreshingRef.current = true;
       setIsRefreshing(true);
     } else {
       setIsFetching(true);
@@ -139,11 +172,15 @@ export function useHomeData() {
     setErrorMessage(null);
 
     try {
-      const response = await fetchHomeWithDeviceLocation();
+      const [response] = await Promise.all([
+        fetchHomeWithDeviceLocation(),
+        hydrateLocalPlantPhotos(),
+      ]);
       setRawData(response);
     } catch (error) {
       setErrorMessage(toApiError(error).message);
     } finally {
+      isRefreshingRef.current = false;
       setIsFetching(false);
       setIsRefreshing(false);
     }
@@ -158,7 +195,10 @@ export function useHomeData() {
 
     async function fetchInitial() {
       try {
-        const response = await fetchHomeWithDeviceLocation();
+        const [response] = await Promise.all([
+          fetchHomeWithDeviceLocation(),
+          hydrateLocalPlantPhotos(),
+        ]);
         if (!isCancelled) {
           setRawData(response);
           setErrorMessage(null);
@@ -178,20 +218,21 @@ export function useHomeData() {
   }, [isAuthenticated, isRestoring]);
 
   const data = useMemo(
-    () => (isAuthenticated && rawData ? mapHomeResponseToView(rawData) : null),
-    [isAuthenticated, rawData],
+    () => (isAuthenticated && rawData ? mapHomeResponseToView(rawData, localPhotos) : null),
+    [isAuthenticated, localPhotos, rawData],
   );
 
   const refresh = useCallback(() => {
-    if (!isAuthenticated || isRefreshing) {
+    if (!isAuthenticated || isRefreshingRef.current) {
       return;
     }
     void loadHome(true);
-  }, [isAuthenticated, isRefreshing, loadHome]);
+  }, [isAuthenticated, loadHome]);
 
   return {
     data,
-    isLoading: isRestoring || (isAuthenticated && !rawData && !errorMessage) || isFetching,
+    isLoading:
+      isRestoring || (isAuthenticated && !rawData && !errorMessage) || (isFetching && !rawData),
     isRefreshing,
     errorMessage: isAuthenticated ? errorMessage : null,
     refresh,

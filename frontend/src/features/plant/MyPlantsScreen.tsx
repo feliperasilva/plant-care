@@ -128,11 +128,7 @@ export function MyPlantsScreen() {
   );
 
   const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace('/');
+    router.navigate('/');
   };
 
   const countLabel = `${totalCount} na lista`;
@@ -281,6 +277,7 @@ export function MyPlantsScreen() {
                     <Image
                       accessibilityLabel={plant.name}
                       contentFit="cover"
+                      contentPosition="center"
                       source={{ uri: (localPlantPhotos[plant.id] ?? plant.photoUrl) ?? '' }}
                       style={styles.thumbnail}
                     />

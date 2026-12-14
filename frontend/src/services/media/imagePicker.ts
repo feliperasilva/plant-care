@@ -27,7 +27,8 @@ function resolveAssetUri(asset: ImagePickerAsset | undefined): string | null {
 }
 
 export async function pickImageFromCamera(
-  aspect: [number, number] = [1, 1]
+  aspect: [number, number] = [1, 1],
+  allowsEditing = true
 ): Promise<PickImageResult> {
   const permission = await requestCameraPermissionsAsync();
   if (!permission.granted) {
@@ -36,8 +37,8 @@ export async function pickImageFromCamera(
 
   const result = await launchCameraAsync({
     mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect,
+    allowsEditing,
+    ...(allowsEditing ? { aspect } : {}),
     quality: 0.7,
     base64: Platform.OS === 'web',
   });
@@ -51,7 +52,8 @@ export async function pickImageFromCamera(
 }
 
 export async function pickImageFromGallery(
-  aspect: [number, number] = [1, 1]
+  aspect: [number, number] = [1, 1],
+  allowsEditing = true
 ): Promise<PickImageResult> {
   const permission = await requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
@@ -60,8 +62,8 @@ export async function pickImageFromGallery(
 
   const result = await launchImageLibraryAsync({
     mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect,
+    allowsEditing,
+    ...(allowsEditing ? { aspect } : {}),
     quality: 0.7,
     base64: Platform.OS === 'web',
   });

@@ -104,11 +104,7 @@ export function ProfileScreen() {
   );
 
   const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace('/');
+    router.navigate('/');
   };
 
   const openEditProfile = () => {
@@ -298,6 +294,7 @@ export function ProfileScreen() {
               <Image
                 accessibilityLabel={name}
                 contentFit="cover"
+                contentPosition={{ top: '25%', left: '50%' }}
                 source={{ uri: (storedLocalAvatar !== undefined ? storedLocalAvatar : avatarUrl) ?? '' }}
                 style={styles.avatar}
               />

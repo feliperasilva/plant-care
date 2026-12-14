@@ -2,7 +2,11 @@ import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { cancelReminderNotification } from '@/services/notifications/reminderNotifications';
+import {
+  cancelReminderNotification,
+  scheduleReminderNotification,
+} from '@/services/notifications/reminderNotifications';
+import type { CareLogType, CareScheduleDto } from '@/services/plants/plantsApi';
 
 import { PLANT_OPTIONS } from './reminderOptions';
 import type { CareType, CustomRecurrenceConfig, RecurrenceType, ReminderDraft } from '../types';
@@ -11,6 +15,7 @@ export interface SavedReminder {
   id: string;
   scheduleId?: string;
   notificationId?: string | null;
+  status?: 'PENDING' | 'COMPLETED';
   plantId: string;
   plantName: string;
   careType: CareType;
@@ -255,6 +260,7 @@ export function addSavedReminder(
     recurrence: draft.recurrence,
     customRecurrence: { ...draft.customRecurrence },
     notificationsEnabled: draft.notificationsEnabled,
+    status: 'PENDING',
     createdAt: new Date().toISOString(),
   };
 
@@ -422,6 +428,138 @@ export function removeSavedReminder(reminderId: string): void {
   reminders = reminders.filter((item) => item.id !== reminderId);
   scheduleNotificationStateUpdate(reminderId, null);
   emitChange();
+}
+
+function mapApiCareTypeToReminder(type: CareLogType): CareType {
+  switch (type) {
+    case 'FERTILIZING':
+      return 'fertilize';
+    case 'PRUNING':
+      return 'prune';
+    default:
+      return 'water';
+  }
+}
+
+function mapApiRecurrenceToReminder(recurrenceType: string): RecurrenceType {
+  switch (recurrenceType) {
+    case 'DAILY':
+      return 'daily';
+    case 'WEEKLY':
+      return 'weekly';
+    case 'CUSTOM_DAYS':
+      return 'custom';
+    default:
+      return 'none';
+  }
+}
+
+export async function syncCompletedScheduleNotification(params: {
+  completedScheduleId: string;
+  nextSchedule: CareScheduleDto | null;
+  plantName: string;
+}): Promise<void> {
+  await hydrateSavedReminders();
+
+  let previousNotificationId: string | null = null;
+  let wasEnabled = true;
+
+  await enqueueStorageOp(async () => {
+    const states = await loadNotificationStatesUnlocked();
+    const inMemory = reminders.find(
+      (item) =>
+        item.id === params.completedScheduleId || item.scheduleId === params.completedScheduleId
+    );
+    const persisted = states[params.completedScheduleId];
+
+    previousNotificationId =
+      inMemory !== undefined
+        ? (inMemory.notificationId ?? null)
+        : persisted !== undefined
+          ? persisted.notificationId
+          : null;
+    wasEnabled =
+      inMemory !== undefined
+        ? inMemory.notificationsEnabled
+        : persisted !== undefined
+          ? persisted.enabled
+          : true;
+  });
+
+  if (previousNotificationId) {
+    await cancelReminderNotification(previousNotificationId);
+  }
+
+  const hasInMemory = reminders.some(
+    (item) =>
+      item.id === params.completedScheduleId || item.scheduleId === params.completedScheduleId
+  );
+  if (hasInMemory) {
+    reminders = reminders.map((item) =>
+      item.id === params.completedScheduleId || item.scheduleId === params.completedScheduleId
+        ? { ...item, status: 'COMPLETED', notificationId: null }
+        : item
+    );
+    scheduleNotificationStateUpdate(params.completedScheduleId, {
+      enabled: wasEnabled,
+      notificationId: null,
+    });
+    emitChange();
+  } else {
+    scheduleNotificationStateUpdate(params.completedScheduleId, {
+      enabled: wasEnabled,
+      notificationId: null,
+    });
+  }
+
+  if (!params.nextSchedule) {
+    return;
+  }
+
+  const scheduledDate = new Date(params.nextSchedule.scheduledAt);
+  const careType = mapApiCareTypeToReminder(params.nextSchedule.type);
+  const recurrence = mapApiRecurrenceToReminder(params.nextSchedule.recurrenceType);
+  const intervalDays = params.nextSchedule.recurrenceIntervalDays ?? 3;
+  const isWholeWeeks =
+    params.nextSchedule.recurrenceType === 'CUSTOM_DAYS' &&
+    intervalDays >= 7 &&
+    intervalDays % 7 === 0;
+  const customRecurrence: CustomRecurrenceConfig = isWholeWeeks
+    ? { interval: intervalDays / 7, unit: 'weeks' }
+    : { interval: intervalDays, unit: 'days' };
+
+  let nextNotificationId: string | null = null;
+  if (wasEnabled) {
+    try {
+      nextNotificationId = await scheduleReminderNotification({
+        plantName: params.plantName,
+        careType,
+        scheduledAt: scheduledDate,
+        recurrence,
+        customRecurrence,
+      });
+    } catch {
+      nextNotificationId = null;
+    }
+  }
+
+  addSavedReminder(
+    {
+      plantId: params.nextSchedule.plantId,
+      careType,
+      date: scheduledDate,
+      timeHour: scheduledDate.getHours(),
+      timeMinute: scheduledDate.getMinutes(),
+      recurrence,
+      customRecurrence,
+      notificationsEnabled: wasEnabled,
+    },
+    {
+      plantName: params.plantName,
+      scheduleId: params.nextSchedule.id,
+      notificationId: nextNotificationId,
+    }
+  );
 }
 
 export function useSavedReminders(): SavedReminder[] {

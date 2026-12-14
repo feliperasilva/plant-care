@@ -88,7 +88,7 @@ export function HomeHeader({ greetingName }: HomeHeaderProps) {
         </Pressable>
       </View>
 
-      <Typography style={styles.greeting}>Bom dia, {greetingName}!</Typography>
+      <Typography style={styles.greeting}>Olá, {greetingName}!</Typography>
       <Typography color="textSecondary" style={styles.welcomeMessage}>
         Vamos cuidar das suas plantas?
       </Typography>

@@ -10,37 +10,35 @@ type LoginBrandProps = {
 };
 
 export function LoginBrand({ scale = 1, style }: LoginBrandProps) {
-  const width = 180 * scale;
-  const height = 103 * scale;
+  const symbolHeight = Math.round(76 * scale);
+  const symbolWidth = Math.round(symbolHeight * (232 / 304));
 
   return (
     <View
       accessible
       accessibilityLabel="PlantCare"
-      style={[styles.container, { width, height }, style]}>
-      <View
+      style={[styles.container, style]}>
+      <Image
+        accessibilityElementsHidden
+        contentFit="contain"
+        importantForAccessibility="no"
+        source={require('@/assets/images/brand/plantcare-symbol.png')}
+        style={{ width: symbolWidth, height: symbolHeight }}
+      />
+      <Typography
+        accessibilityElementsHidden
+        allowFontScaling={false}
+        importantForAccessibility="no"
         style={[
-          styles.composition,
+          styles.name,
           {
-            left: (width - 180) / 2,
-            top: (height - 103) / 2,
-            transform: [{ scale }],
+            fontSize: typography.fontSize['2xl'] * scale,
+            lineHeight: 31.2 * scale,
+            marginTop: -4 * scale,
           },
         ]}>
-        <Image
-          accessibilityElementsHidden
-          contentFit="contain"
-          importantForAccessibility="no"
-          source={require('@/assets/images/brand/plantcare-symbol.svg')}
-          style={styles.symbol}
-        />
-        <Typography
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={styles.name}>
-          PlantCare
-        </Typography>
-      </View>
+        PlantCare
+      </Typography>
     </View>
   );
 }
@@ -48,30 +46,12 @@ export function LoginBrand({ scale = 1, style }: LoginBrandProps) {
 const styles = StyleSheet.create({
   container: {
     alignSelf: 'center',
+    alignItems: 'center',
     marginBottom: 51,
   },
-  composition: {
-    position: 'absolute',
-    width: 180,
-    height: 103,
-  },
-  symbol: {
-    position: 'absolute',
-    top: 0,
-    left: 66,
-    width: 58,
-    height: 76,
-  },
   name: {
-    position: 'absolute',
-    top: 72,
-    left: 0,
-    right: 0,
-    height: 31,
     color: colors.green[800],
     fontFamily: typography.fontFamily.semibold,
-    fontSize: typography.fontSize['2xl'],
-    lineHeight: 31.2,
     letterSpacing: typography.letterSpacing.normal,
     textAlign: 'center',
   },

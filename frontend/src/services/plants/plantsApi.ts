@@ -128,12 +128,13 @@ export async function listPlantCareLogs(
 }
 
 export async function listPlantCareSchedules(
-  plantId: string
+  plantId: string,
+  status: CareScheduleStatus | 'ALL' = 'PENDING'
 ): Promise<CareScheduleDto[]> {
   try {
     const response = await apiClient.get<CareScheduleDto[] | PaginatedCareSchedulesResponse>(
       `/plants/${plantId}/care-schedules`,
-      { params: { status: 'PENDING' } }
+      { params: status === 'ALL' ? undefined : { status } }
     );
     if (Array.isArray(response.data)) {
       return response.data;
