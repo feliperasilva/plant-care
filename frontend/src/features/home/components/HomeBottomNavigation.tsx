@@ -30,7 +30,7 @@ const tabs = [
   {
     id: 'explore' as const,
     label: 'Explorar',
-    route: null,
+    route: '/explore' as const,
     name: { ios: 'safari', android: 'explore', web: 'explore' },
     iconSize: 24,
   },
