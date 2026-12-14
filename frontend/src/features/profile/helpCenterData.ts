@@ -32,7 +32,7 @@ export const HELP_CENTER_FAQS: readonly HelpFaqItem[] = [
     category: 'Clima e alertas',
     question: 'E se eu não permitir o acesso ao GPS?',
     answer:
-      'Você pode continuar usando o app normalmente. Caso a permissão de localização esteja desativada, é possível informar ou selecionar uma cidade manualmente na tela de Clima.',
+      'Você pode continuar usando o app normalmente para gerenciar suas plantas e lembretes. No entanto, sem a permissão de localização, não será possível exibir a previsão do tempo para a sua região.',
   },
   {
     id: 'photo-identification',
