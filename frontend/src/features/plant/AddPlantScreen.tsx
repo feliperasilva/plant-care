@@ -24,16 +24,63 @@ import { pickImageFromCamera, pickImageFromGallery } from '@/services/media/imag
 import {
   createPlant,
   getPlant,
+  identifyPlantFromPhoto,
   updatePlant,
   type PlantEnvironment,
+  type PlantIdentificationCandidateDto,
+  type PlantIdentificationResultDto,
 } from '@/services/plants/plantsApi';
 import { colors, radius, spacing, typography } from '@/theme';
 
 import { hydrateLocalPlantPhotos, setLocalPlantPhoto } from './plantPhotoStore';
 
 const MAX_PLANT_NAME_LENGTH = 120;
+const MAX_SPECIES_LENGTH = 120;
 const MAX_LOCATION_LENGTH = 120;
 const MAX_NOTES_LENGTH = 2000;
+
+function buildIdentificationCandidates(
+  result: PlantIdentificationResultDto | null
+): PlantIdentificationCandidateDto[] {
+  if (!result) {
+    return [];
+  }
+
+  const candidates: PlantIdentificationCandidateDto[] = [];
+  const hasPrimary =
+    Boolean(result.popularName) ||
+    result.commonNames.length > 0 ||
+    Boolean(result.scientificName);
+
+  if (hasPrimary) {
+    candidates.push({
+      popularName: result.popularName,
+      commonNames: result.commonNames,
+      scientificName: result.scientificName,
+      scientificNameWithAuthor: result.scientificNameWithAuthor,
+      family: result.family,
+      genus: result.genus,
+      score: result.score,
+    });
+  }
+
+  for (const alt of result.alternatives) {
+    if (alt.popularName || alt.commonNames.length > 0 || alt.scientificName) {
+      candidates.push(alt);
+    }
+  }
+
+  return candidates;
+}
+
+function getCandidateTitle(candidate: PlantIdentificationCandidateDto): string {
+  return (
+    candidate.popularName ??
+    candidate.commonNames[0] ??
+    candidate.scientificName ??
+    'Espécie identificada'
+  );
+}
 
 interface EnvironmentOption {
   id: PlantEnvironment;
@@ -71,28 +118,39 @@ export function AddPlantScreen() {
   const editingPlantId = typeof params.id === 'string' && params.id.trim() ? params.id : null;
   const isEditing = editingPlantId !== null;
 
+  const speciesInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const locationInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const notesInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [name, setName] = useState('');
+  const [species, setSpecies] = useState('');
   const [location, setLocation] = useState('');
   const [environment, setEnvironment] = useState<PlantEnvironment>('INDOOR');
   const [notes, setNotes] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isIdentifying, setIsIdentifying] = useState(false);
+  const [identificationResult, setIdentificationResult] =
+    useState<PlantIdentificationResultDto | null>(null);
+  const [selectedCandidateIndex, setSelectedCandidateIndex] = useState(0);
+  const [identificationError, setIdentificationError] = useState<string | null>(null);
   const [isLoadingPlant, setIsLoadingPlant] = useState(isEditing);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loadPlantForEdit = useCallback(async () => {
     if (!editingPlantId) {
       setName('');
+      setSpecies('');
       setLocation('');
       setEnvironment('INDOOR');
       setNotes('');
       setPhotoUri(null);
       setNameError(null);
       setErrorMessage(null);
+      setIdentificationResult(null);
+      setSelectedCandidateIndex(0);
+      setIdentificationError(null);
       setIsLoadingPlant(false);
       return;
     }
@@ -106,11 +164,15 @@ export function AddPlantScreen() {
         hydrateLocalPlantPhotos(),
       ]);
       setName(plant.name);
+      setSpecies(plant.species ?? '');
       setLocation(plant.location ?? '');
       setEnvironment(plant.environment);
       setNotes(plant.notes ?? '');
       setPhotoUri(localPhotos[editingPlantId] ?? plant.photoUrl ?? null);
       setNameError(null);
+      setIdentificationResult(null);
+      setSelectedCandidateIndex(0);
+      setIdentificationError(null);
     } catch (error) {
       setErrorMessage(
         toApiError(error, 'Não foi possível carregar os dados da planta.').message
@@ -127,6 +189,10 @@ export function AddPlantScreen() {
   );
 
   const handleBack = () => {
+    if (editingPlantId) {
+      router.replace({ pathname: '/plant-detail', params: { id: editingPlantId } });
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
@@ -146,6 +212,9 @@ export function AddPlantScreen() {
       }
       if (!result.canceled && result.uri) {
         setPhotoUri(result.uri);
+        setIdentificationResult(null);
+        setSelectedCandidateIndex(0);
+        setIdentificationError(null);
       }
     } catch {
       showToast({
@@ -167,6 +236,9 @@ export function AddPlantScreen() {
       }
       if (!result.canceled && result.uri) {
         setPhotoUri(result.uri);
+        setIdentificationResult(null);
+        setSelectedCandidateIndex(0);
+        setIdentificationError(null);
       }
     } catch {
       showToast({
@@ -174,6 +246,84 @@ export function AddPlantScreen() {
         message: 'Não foi possível abrir a galeria neste dispositivo.',
       });
     }
+  };
+
+  const identificationCandidates = buildIdentificationCandidates(identificationResult);
+  const selectedCandidate = identificationCandidates[selectedCandidateIndex] ?? null;
+
+  const handleIdentifyPlant = async () => {
+    if (!photoUri || isIdentifying || isSubmitting) {
+      return;
+    }
+
+    setIsIdentifying(true);
+    setIdentificationError(null);
+    setIdentificationResult(null);
+    setSelectedCandidateIndex(0);
+
+    try {
+      const result = await identifyPlantFromPhoto({
+        photoUri,
+        plantId: editingPlantId,
+        lang: 'pt',
+      });
+      const candidates = buildIdentificationCandidates(result);
+      if (!result.identified && candidates.length === 0) {
+        const notFoundMessage =
+          'Não foi possível identificar a planta nesta foto. Tente outra imagem mais nítida ou preencha manualmente.';
+        setIdentificationError(notFoundMessage);
+        showToast({ type: 'info', message: notFoundMessage, durationMs: 4000 });
+        return;
+      }
+
+      setIdentificationResult(result);
+      setSelectedCandidateIndex(0);
+      showToast({
+        type: 'success',
+        message: 'Identificação concluída! Confira a sugestão antes de aplicar.',
+      });
+    } catch (error) {
+      const apiError = toApiError(
+        error,
+        'Não foi possível identificar a planta pela foto. Tente novamente.'
+      );
+      setIdentificationError(apiError.message);
+      showToast({ type: 'error', message: apiError.message, durationMs: 4000 });
+    } finally {
+      setIsIdentifying(false);
+    }
+  };
+
+  const handleApplyIdentification = (mode: 'fill-empty' | 'overwrite') => {
+    if (!selectedCandidate) {
+      return;
+    }
+
+    const suggestedName =
+      selectedCandidate.popularName ??
+      selectedCandidate.commonNames[0] ??
+      selectedCandidate.scientificName ??
+      '';
+    const suggestedSpecies =
+      selectedCandidate.scientificName ?? selectedCandidate.popularName ?? '';
+
+    const canFillName = Boolean(suggestedName) && (mode === 'overwrite' || !name.trim());
+    const canFillSpecies = Boolean(suggestedSpecies) && (mode === 'overwrite' || !species.trim());
+
+    if (canFillName) {
+      setName(suggestedName.slice(0, MAX_PLANT_NAME_LENGTH));
+      setNameError(null);
+    }
+    if (canFillSpecies) {
+      setSpecies(suggestedSpecies.slice(0, MAX_SPECIES_LENGTH));
+    }
+
+    setIdentificationResult(null);
+    setIdentificationError(null);
+    showToast({
+      type: 'success',
+      message: 'Informações aplicadas ao formulário. Revise e salve quando estiver pronto.',
+    });
   };
 
   const handleSubmit = async () => {
@@ -203,6 +353,7 @@ export function AddPlantScreen() {
     setErrorMessage(null);
     setIsSubmitting(true);
 
+    const trimmedSpecies = species.trim();
     const trimmedLocation = location.trim();
     const trimmedNotes = notes.trim();
 
@@ -210,6 +361,7 @@ export function AddPlantScreen() {
       if (editingPlantId) {
         await updatePlant(editingPlantId, {
           name: trimmedName,
+          species: trimmedSpecies.length > 0 ? trimmedSpecies : null,
           location: trimmedLocation.length > 0 ? trimmedLocation : null,
           environment,
           notes: trimmedNotes.length > 0 ? trimmedNotes : null,
@@ -221,6 +373,7 @@ export function AddPlantScreen() {
       } else {
         const created = await createPlant({
           name: trimmedName,
+          species: trimmedSpecies.length > 0 ? trimmedSpecies : null,
           location: trimmedLocation.length > 0 ? trimmedLocation : null,
           environment,
           notes: trimmedNotes.length > 0 ? trimmedNotes : null,
@@ -228,7 +381,7 @@ export function AddPlantScreen() {
         await setLocalPlantPhoto(created.id, photoUri);
 
         showToast({ type: 'success', message: 'Planta cadastrada com sucesso.' });
-        router.replace('/');
+        router.replace({ pathname: '/plant-detail', params: { id: created.id } });
       }
     } catch (error) {
       const apiError = toApiError(
@@ -307,7 +460,13 @@ export function AddPlantScreen() {
                     />
                     <Pressable
                       accessibilityRole="button"
-                      onPress={() => setPhotoUri(null)}
+                      disabled={isIdentifying}
+                      onPress={() => {
+                        setPhotoUri(null);
+                        setIdentificationResult(null);
+                        setSelectedCandidateIndex(0);
+                        setIdentificationError(null);
+                      }}
                       style={styles.removePhotoLink}>
                       <Typography style={styles.removePhotoText}>Remover foto</Typography>
                     </Pressable>
@@ -356,6 +515,7 @@ export function AddPlantScreen() {
                   <Pressable
                     accessibilityLabel="Escolher da galeria"
                     accessibilityRole="button"
+                    disabled={isIdentifying}
                     onPress={() => void handlePickFromGallery()}
                     style={({ pressed }) => [
                       styles.addPhotoButton,
@@ -375,7 +535,144 @@ export function AddPlantScreen() {
                     <Typography style={styles.addPhotoButtonText}>Galeria</Typography>
                   </Pressable>
                 </View>
+
+                {photoUri ? (
+                  <Pressable
+                    accessibilityLabel="Identificar planta pela foto"
+                    accessibilityRole="button"
+                    accessibilityState={{ busy: isIdentifying, disabled: isIdentifying || isSubmitting }}
+                    disabled={isIdentifying || isSubmitting}
+                    onPress={() => void handleIdentifyPlant()}
+                    style={({ pressed }) => [
+                      styles.identifyButton,
+                      (pressed || isIdentifying) && styles.identifyButtonPressed,
+                    ]}>
+                    {isIdentifying ? (
+                      <ActivityIndicator color={colors.semantic.textInverse} size="small" />
+                    ) : (
+                      <SymbolView
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }}
+                        size={16}
+                        tintColor={colors.semantic.textInverse}
+                      />
+                    )}
+                    <Typography style={styles.identifyButtonText}>
+                      {isIdentifying ? 'Identificando...' : 'Identificar planta'}
+                    </Typography>
+                  </Pressable>
+                ) : null}
               </View>
+
+              {identificationError ? (
+                <View style={styles.identificationErrorBox}>
+                  <FeedbackBanner message={identificationError} variant="error" />
+                </View>
+              ) : null}
+
+              {identificationResult && identificationCandidates.length > 0 ? (
+                <View style={styles.identificationCard}>
+                  <View style={styles.identificationHeader}>
+                    <Typography style={styles.identificationTitle}>
+                      Resultado da identificação
+                    </Typography>
+                    <Pressable
+                      accessibilityLabel="Fechar sugestão de identificação"
+                      accessibilityRole="button"
+                      hitSlop={8}
+                      onPress={() => setIdentificationResult(null)}>
+                      <Typography style={styles.dismissResultText}>Descartar</Typography>
+                    </Pressable>
+                  </View>
+
+                  {identificationCandidates.map((candidate, index) => {
+                    const isSelected = index === selectedCandidateIndex;
+                    const confidencePercent =
+                      typeof candidate.score === 'number'
+                        ? `${Math.round(candidate.score * 100)}%`
+                        : null;
+                    const extraTaxon = [
+                      candidate.family ? `Família: ${candidate.family}` : null,
+                      candidate.genus ? `Gênero: ${candidate.genus}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+
+                    return (
+                      <Pressable
+                        key={`${candidate.scientificName ?? candidate.popularName ?? 'candidate'}-${index}`}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => setSelectedCandidateIndex(index)}
+                        style={[
+                          styles.candidateCard,
+                          isSelected && styles.candidateCardSelected,
+                        ]}>
+                        <View style={styles.candidateTopRow}>
+                          <Typography style={styles.candidatePopularName}>
+                            {getCandidateTitle(candidate)}
+                          </Typography>
+                          {confidencePercent ? (
+                            <View style={styles.confidenceBadge}>
+                              <Typography style={styles.confidenceText}>
+                                {confidencePercent}
+                              </Typography>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        {candidate.scientificName ? (
+                          <Typography style={styles.candidateScientificName}>
+                            {candidate.scientificName}
+                          </Typography>
+                        ) : null}
+
+                        {extraTaxon ? (
+                          <Typography style={styles.candidateTaxon}>{extraTaxon}</Typography>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+
+                  {identificationResult.careGuidance ? (
+                    <Typography style={styles.careGuidanceText}>
+                      {identificationResult.careGuidance}
+                    </Typography>
+                  ) : null}
+
+                  <View style={styles.identificationActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        handleApplyIdentification(
+                          name.trim() || species.trim() ? 'fill-empty' : 'overwrite'
+                        )
+                      }
+                      style={({ pressed }) => [
+                        styles.confirmCandidateButton,
+                        pressed && styles.identifyButtonPressed,
+                      ]}>
+                      <Typography style={styles.confirmCandidateText}>
+                        {name.trim() || species.trim()
+                          ? 'Preencher campos vazios'
+                          : 'Usar esta espécie'}
+                      </Typography>
+                    </Pressable>
+
+                    {name.trim() || species.trim() ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => handleApplyIdentification('overwrite')}
+                        style={styles.overwriteLink}>
+                        <Typography style={styles.overwriteLinkText}>
+                          Substituir nome e espécie preenchidos
+                        </Typography>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.fieldGroup}>
@@ -392,7 +689,7 @@ export function AddPlantScreen() {
                       setNameError(null);
                     }
                   }}
-                  onSubmitEditing={() => locationInputRef.current?.focus()}
+                  onSubmitEditing={() => speciesInputRef.current?.focus()}
                   placeholder="Ex.: Costela-de-adão"
                   placeholderTextColor={colors.semantic.textMuted}
                   returnKeyType="next"
@@ -411,6 +708,33 @@ export function AddPlantScreen() {
                   Você poderá editar esse nome depois.
                 </Typography>
               )}
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <View style={styles.labelRow}>
+                <Typography style={styles.fieldLabel}>Espécie</Typography>
+                <Typography style={styles.optionalLabel}>Opcional</Typography>
+              </View>
+              <View style={styles.inputBox}>
+                <TextInput
+                  ref={speciesInputRef}
+                  accessibilityLabel="Espécie da planta"
+                  autoCapitalize="sentences"
+                  maxLength={MAX_SPECIES_LENGTH}
+                  onChangeText={(value) => {
+                    setSpecies(value);
+                    setErrorMessage(null);
+                  }}
+                  onSubmitEditing={() => locationInputRef.current?.focus()}
+                  placeholder="Ex.: Monstera deliciosa"
+                  placeholderTextColor={colors.semantic.textMuted}
+                  returnKeyType="next"
+                  selectionColor={colors.semantic.actionPrimary}
+                  style={styles.textInput}
+                  underlineColorAndroid="transparent"
+                  value={species}
+                />
+              </View>
             </View>
 
             <View style={styles.fieldGroup}>
@@ -667,6 +991,130 @@ const styles = StyleSheet.create({
   },
   removePhotoText: {
     color: colors.error[700],
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.sm,
+  },
+  identifyButton: {
+    minHeight: 44,
+    borderRadius: radius.lg,
+    backgroundColor: colors.semantic.actionPrimary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: spacing.md,
+  },
+  identifyButtonPressed: {
+    opacity: 0.9,
+  },
+  identifyButtonText: {
+    color: colors.semantic.textInverse,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.sm,
+  },
+  identificationErrorBox: {
+    marginTop: 10,
+  },
+  identificationCard: {
+    marginTop: 12,
+    padding: spacing.md,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.green[200],
+    backgroundColor: colors.green[50],
+    gap: 10,
+  },
+  identificationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  identificationTitle: {
+    color: colors.green[800],
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.md,
+  },
+  dismissResultText: {
+    color: colors.semantic.textMuted,
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.sm,
+  },
+  candidateCard: {
+    padding: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.semantic.border,
+    backgroundColor: colors.semantic.surface,
+    gap: 4,
+  },
+  candidateCardSelected: {
+    borderColor: colors.semantic.actionPrimary,
+    backgroundColor: colors.semantic.surfaceSecondary,
+  },
+  candidateTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  candidatePopularName: {
+    flex: 1,
+    color: colors.green[800],
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.md,
+  },
+  confidenceBadge: {
+    backgroundColor: colors.semantic.actionSecondary,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+  },
+  confidenceText: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.xs,
+  },
+  candidateScientificName: {
+    color: colors.semantic.textSecondary,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.sm,
+    fontStyle: 'italic',
+  },
+  candidateTaxon: {
+    color: colors.semantic.textMuted,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.xs,
+  },
+  careGuidanceText: {
+    color: colors.semantic.textSecondary,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.sm,
+    lineHeight: 18,
+  },
+  identificationActions: {
+    gap: 8,
+    marginTop: 2,
+  },
+  confirmCandidateButton: {
+    minHeight: 44,
+    borderRadius: radius.lg,
+    backgroundColor: colors.semantic.actionPrimary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  confirmCandidateText: {
+    color: colors.semantic.textInverse,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.sm,
+  },
+  overwriteLink: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  overwriteLinkText: {
+    color: colors.semantic.actionPrimary,
     fontFamily: typography.fontFamily.medium,
     fontSize: typography.fontSize.sm,
   },
