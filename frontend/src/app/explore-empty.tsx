@@ -1,5 +1,3 @@
-import { ExploreScreen } from '@/features/explore/ExploreScreen';
+import { ExploreEmptyScreen } from '@/features/explore/ExploreEmptyScreen';
 
-export default function ExploreEmptyRoute() {
-  return <ExploreScreen florists={[]} />;
-}
+export default ExploreEmptyScreen;
