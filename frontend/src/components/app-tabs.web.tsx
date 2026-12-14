@@ -43,6 +43,30 @@ export default function AppTabs() {
           <TabTrigger name="reminders" href="/reminders" asChild>
             <TabButton>Reminders</TabButton>
           </TabTrigger>
+          <TabTrigger name="add-plant" href="/add-plant" asChild>
+            <TabButton>Add Plant</TabButton>
+          </TabTrigger>
+          <TabTrigger name="plants" href="/plants" asChild>
+            <TabButton>My Plants</TabButton>
+          </TabTrigger>
+          <TabTrigger name="plant-detail" href="/plant-detail" asChild>
+            <TabButton>Plant Detail</TabButton>
+          </TabTrigger>
+          <TabTrigger name="add-evolution" href="/add-evolution" asChild>
+            <TabButton>Add Evolution</TabButton>
+          </TabTrigger>
+          <TabTrigger name="weather" href="/weather" asChild>
+            <TabButton>Weather</TabButton>
+          </TabTrigger>
+          <TabTrigger name="profile" href="/profile" asChild>
+            <TabButton>Profile</TabButton>
+          </TabTrigger>
+          <TabTrigger name="edit-profile" href="/edit-profile" asChild>
+            <TabButton>Edit Profile</TabButton>
+          </TabTrigger>
+          <TabTrigger name="onboarding" href="/onboarding" asChild>
+            <TabButton>Onboarding</TabButton>
+          </TabTrigger>
           <TabTrigger name="splash" href="/splash" asChild>
             <TabButton>Splash</TabButton>
           </TabTrigger>

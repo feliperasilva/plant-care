@@ -1,18 +1,58 @@
 import { SymbolView } from 'expo-symbols';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
+import { toApiError } from '@/services/api/errors';
+import {
+  cancelReminderNotification,
+  scheduleReminderNotification,
+} from '@/services/notifications/reminderNotifications';
+import {
+  deleteCareSchedule,
+  listPlantCareSchedules,
+  listPlants,
+  type CareLogType,
+} from '@/services/plants/plantsApi';
 import { colors, radius, spacing, typography } from '@/theme';
 
 import { CARE_OPTIONS, formatReminderDate, formatReminderTime } from './data/reminderOptions';
 import {
+  hydrateSavedReminders,
   removeSavedReminder,
-  toggleReminderNotification,
+  setReminderNotificationState,
+  syncRemindersFromBackend,
   useSavedReminders,
   type SavedReminder,
 } from './data/reminderStore';
+import type { CareType, RecurrenceType } from './types';
+
+function mapApiCareType(type: CareLogType): CareType {
+  switch (type) {
+    case 'FERTILIZING':
+      return 'fertilize';
+    case 'PRUNING':
+      return 'prune';
+    default:
+      return 'water';
+  }
+}
+
+function mapApiRecurrence(recurrenceType: string): RecurrenceType {
+  switch (recurrenceType) {
+    case 'DAILY':
+      return 'daily';
+    case 'WEEKLY':
+      return 'weekly';
+    case 'CUSTOM_DAYS':
+      return 'custom';
+    default:
+      return 'none';
+  }
+}
 
 function formatRecurrenceLabel(reminder: SavedReminder): string {
   switch (reminder.recurrence) {
@@ -40,7 +80,113 @@ function formatRecurrenceLabel(reminder: SavedReminder): string {
 export function SavedRemindersScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const reminders = useSavedReminders();
+
+  const loadRemindersFromApi = useCallback(async () => {
+    try {
+      const plantsResponse = await listPlants({ page: 1, limit: 50 });
+      const scheduleGroups = await Promise.all(
+        plantsResponse.items.map(async (plant) => {
+          const schedules = await listPlantCareSchedules(plant.id);
+          return schedules.map((schedule): SavedReminder => {
+            const scheduledDate = new Date(schedule.scheduledAt);
+            const intervalDays = schedule.recurrenceIntervalDays ?? 3;
+            const isWholeWeeks =
+              schedule.recurrenceType === 'CUSTOM_DAYS' &&
+              intervalDays >= 7 &&
+              intervalDays % 7 === 0;
+
+            return {
+              id: schedule.id,
+              scheduleId: schedule.id,
+              notificationId: null,
+              plantId: plant.id,
+              plantName: plant.name,
+              careType: mapApiCareType(schedule.type),
+              dateIso: scheduledDate.toISOString(),
+              timeHour: scheduledDate.getHours(),
+              timeMinute: scheduledDate.getMinutes(),
+              recurrence: mapApiRecurrence(schedule.recurrenceType),
+              customRecurrence: isWholeWeeks
+                ? { interval: intervalDays / 7, unit: 'weeks' }
+                : { interval: intervalDays, unit: 'days' },
+              notificationsEnabled: true,
+              createdAt: schedule.createdAt ?? schedule.scheduledAt,
+            };
+          });
+        })
+      );
+
+      await syncRemindersFromBackend(scheduleGroups.flat());
+    } catch {
+      // Keep cached reminders if background sync fails.
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void hydrateSavedReminders();
+      void loadRemindersFromApi();
+    }, [loadRemindersFromApi])
+  );
+
+  const handleToggleNotification = async (item: SavedReminder) => {
+    const nextEnabled = !item.notificationsEnabled;
+    if (!nextEnabled) {
+      await cancelReminderNotification(item.notificationId);
+      setReminderNotificationState(item.id, false, null);
+      showToast({ type: 'info', message: 'Notificações deste lembrete desativadas.' });
+      return;
+    }
+
+    const scheduledAt = new Date(item.dateIso);
+    scheduledAt.setHours(item.timeHour, item.timeMinute, 0, 0);
+
+    try {
+      await cancelReminderNotification(item.notificationId);
+      const notificationId = await scheduleReminderNotification({
+        plantName: item.plantName,
+        careType: item.careType,
+        scheduledAt,
+        recurrence: item.recurrence,
+        customRecurrence: item.customRecurrence,
+      });
+
+      if (!notificationId) {
+        setReminderNotificationState(item.id, false, null);
+        showToast({
+          type: 'error',
+          message: 'Permissão de notificação negada no navegador ou dispositivo.',
+        });
+        return;
+      }
+
+      setReminderNotificationState(item.id, true, notificationId);
+      showToast({ type: 'success', message: 'Notificações ativadas para este lembrete.' });
+    } catch {
+      showToast({
+        type: 'error',
+        message: 'Não foi possível agendar a notificação.',
+      });
+    }
+  };
+
+  const handleRemoveReminder = async (item: SavedReminder) => {
+    try {
+      if (item.scheduleId) {
+        await deleteCareSchedule(item.scheduleId);
+      }
+      await cancelReminderNotification(item.notificationId);
+      removeSavedReminder(item.id);
+      showToast({ type: 'success', message: 'Lembrete removido.' });
+    } catch (error) {
+      showToast({
+        type: 'error',
+        message: toApiError(error, 'Não foi possível remover o lembrete.').message,
+      });
+    }
+  };
 
   const navigateHome = () => {
     router.navigate('/');
@@ -138,18 +284,38 @@ export function SavedRemindersScreen() {
                       <Typography style={styles.careBadgeText}>{careOption.label}</Typography>
                     </View>
 
-                    <Pressable
-                      accessibilityLabel={`Excluir lembrete de ${item.plantName}`}
-                      accessibilityRole="button"
-                      hitSlop={8}
-                      onPress={() => removeSavedReminder(item.id)}
-                      style={styles.deleteButton}>
-                      <SymbolView
-                        name={{ ios: 'trash', android: 'delete_outline', web: 'delete_outline' }}
-                        size={18}
-                        tintColor={colors.semantic.textMuted}
-                      />
-                    </Pressable>
+                    <View style={styles.cardActions}>
+                      <Pressable
+                        accessibilityLabel={`Editar lembrete de ${item.plantName}`}
+                        accessibilityRole="button"
+                        hitSlop={8}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/reminder',
+                            params: { scheduleId: item.id },
+                          })
+                        }
+                        style={styles.actionButton}>
+                        <SymbolView
+                          name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                          size={18}
+                          tintColor={colors.semantic.actionPrimary}
+                        />
+                      </Pressable>
+
+                      <Pressable
+                        accessibilityLabel={`Excluir lembrete de ${item.plantName}`}
+                        accessibilityRole="button"
+                        hitSlop={8}
+                        onPress={() => void handleRemoveReminder(item)}
+                        style={styles.actionButton}>
+                        <SymbolView
+                          name={{ ios: 'trash', android: 'delete_outline', web: 'delete_outline' }}
+                          size={18}
+                          tintColor={colors.semantic.textMuted}
+                        />
+                      </Pressable>
+                    </View>
                   </View>
 
                   <Typography style={styles.plantName}>{item.plantName}</Typography>
@@ -191,7 +357,7 @@ export function SavedRemindersScreen() {
                     accessibilityLabel={`Notificações para ${item.plantName}`}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: item.notificationsEnabled }}
-                    onPress={() => toggleReminderNotification(item.id)}
+                    onPress={() => void handleToggleNotification(item)}
                     style={styles.notifyRow}>
                     <Typography style={styles.notifyLabel}>Receber notificação</Typography>
                     <View
@@ -227,14 +393,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 40,
+    marginLeft: -8,
     borderRadius: 10,
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'center',
   },
   pageTitle: {
-    marginLeft: 12,
+    marginLeft: 6,
     color: colors.green[800],
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize['2xl'],
@@ -299,7 +466,12 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.sm,
   },
-  deleteButton: {
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  actionButton: {
     width: 36,
     height: 36,
     alignItems: 'center',

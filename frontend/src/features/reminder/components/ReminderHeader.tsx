@@ -6,9 +6,10 @@ import { colors, typography } from '@/theme';
 
 interface ReminderHeaderProps {
   onBack: () => void;
+  title?: string;
 }
 
-export function ReminderHeader({ onBack }: ReminderHeaderProps) {
+export function ReminderHeader({ onBack, title = 'Definir lembrete' }: ReminderHeaderProps) {
   return (
     <View style={styles.header}>
       <Pressable
@@ -24,7 +25,7 @@ export function ReminderHeader({ onBack }: ReminderHeaderProps) {
         />
       </Pressable>
       <Typography accessibilityRole="header" style={styles.pageTitle}>
-        Definir lembrete
+        {title}
       </Typography>
     </View>
   );
@@ -38,14 +39,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 40,
+    marginLeft: -8,
     borderRadius: 10,
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'center',
   },
   pageTitle: {
-    marginLeft: 12,
+    marginLeft: 6,
     color: colors.green[800],
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize['2xl'],

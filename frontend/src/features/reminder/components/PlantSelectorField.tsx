@@ -11,12 +11,16 @@ interface PlantSelectorFieldProps {
   plants: readonly PlantOption[];
   selectedPlantId: string;
   onSelectPlant: (plantId: string) => void;
+  error?: string | null;
+  disabled?: boolean;
 }
 
 export function PlantSelectorField({
   plants,
   selectedPlantId,
   onSelectPlant,
+  error,
+  disabled = false,
 }: PlantSelectorFieldProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -27,12 +31,21 @@ export function PlantSelectorField({
     <View style={styles.section}>
       <Typography style={styles.label}>Planta</Typography>
       <Pressable
-        accessibilityHint="Expande ou recolhe a lista de plantas para selecionar"
+        accessibilityHint={
+          disabled
+            ? 'A planta do lembrete não pode ser alterada durante a edição'
+            : 'Expande ou recolhe a lista de plantas para selecionar'
+        }
         accessibilityLabel={`Planta selecionada: ${displayLabel}`}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((current) => !current)}
-        style={styles.field}>
+        accessibilityState={{ disabled, expanded: disabled ? false : expanded }}
+        disabled={disabled}
+        onPress={() => {
+          if (!disabled) {
+            setExpanded((current) => !current);
+          }
+        }}
+        style={[styles.field, Boolean(error) && styles.fieldError]}>
         <SymbolView
           name={{ ios: 'leaf', android: 'eco', web: 'eco' }}
           size={22}
@@ -43,15 +56,17 @@ export function PlantSelectorField({
           style={[styles.fieldValue, !selectedPlant && styles.placeholderValue]}>
           {displayLabel}
         </Typography>
-        <SymbolView
-          name={
-            expanded
-              ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' }
-              : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }
-          }
-          size={16}
-          tintColor={colors.semantic.actionPrimary}
-        />
+        {!disabled ? (
+          <SymbolView
+            name={
+              expanded
+                ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' }
+                : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }
+            }
+            size={16}
+            tintColor={colors.semantic.actionPrimary}
+          />
+        ) : null}
       </Pressable>
 
       {expanded ? (
@@ -97,6 +112,11 @@ export function PlantSelectorField({
           )}
         </View>
       ) : null}
+      {error ? (
+        <Typography accessibilityRole="alert" style={styles.errorText}>
+          {error}
+        </Typography>
+      ) : null}
     </View>
   );
 }
@@ -125,6 +145,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 12,
+  },
+  fieldError: {
+    borderColor: colors.error[500],
+  },
+  errorText: {
+    marginTop: spacing.xs,
+    marginLeft: spacing.xs,
+    color: colors.error[700],
+    fontFamily: typography.fontFamily.medium,
+    fontSize: typography.fontSize.sm,
+    lineHeight: 16,
   },
   fieldValue: {
     flex: 1,

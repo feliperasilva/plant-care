@@ -1,10 +1,16 @@
+import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
+import { cancelReminderNotification } from '@/services/notifications/reminderNotifications';
 
 import { PLANT_OPTIONS } from './reminderOptions';
 import type { CareType, CustomRecurrenceConfig, RecurrenceType, ReminderDraft } from '../types';
 
 export interface SavedReminder {
   id: string;
+  scheduleId?: string;
+  notificationId?: string | null;
   plantId: string;
   plantName: string;
   careType: CareType;
@@ -17,33 +23,24 @@ export interface SavedReminder {
   createdAt: string;
 }
 
+const NOTIFICATION_STATE_STORAGE_KEY = 'plantcare.reminder.notifications';
+const REMINDERS_CACHE_STORAGE_KEY = 'plantcare.reminder.cache';
+
+interface PersistedNotificationState {
+  enabled: boolean;
+  notificationId: string | null;
+}
+
+type NotificationStateMap = Record<string, PersistedNotificationState>;
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
 
-function createInitialSeedReminders(): SavedReminder[] {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-
-  return [
-    {
-      id: 'seed-1',
-      plantId: 'monstera',
-      plantName: 'Costela-de-adão',
-      careType: 'water',
-      dateIso: tomorrow.toISOString(),
-      timeHour: 8,
-      timeMinute: 0,
-      recurrence: 'weekly',
-      customRecurrence: { interval: 3, unit: 'days' },
-      notificationsEnabled: true,
-      createdAt: new Date().toISOString(),
-    },
-  ];
-}
-
-let reminders: SavedReminder[] = createInitialSeedReminders();
+let reminders: SavedReminder[] = [];
+let cachedNotificationStates: NotificationStateMap | null = null;
+let storageQueue: Promise<unknown> = Promise.resolve();
+let hasHydratedCache = false;
 
 function emitChange() {
   listeners.forEach((listener) => listener());
@@ -60,12 +57,197 @@ function getSnapshot(): SavedReminder[] {
   return reminders;
 }
 
-export function addSavedReminder(draft: ReminderDraft): SavedReminder {
-  const plant = PLANT_OPTIONS.find((item) => item.id === draft.plantId);
+function enqueueStorageOp<T>(task: () => Promise<T>): Promise<T> {
+  const next = storageQueue.then(task, task);
+  storageQueue = next.catch(() => undefined);
+  return next;
+}
+
+async function readStorageValue(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(key);
+    }
+    return null;
+  }
+
+  return SecureStore.getItemAsync(key);
+}
+
+async function writeStorageValue(key: string, value: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(key, value);
+    }
+    return;
+  }
+
+  await SecureStore.setItemAsync(key, value);
+}
+
+function parseNotificationStates(raw: string | null): NotificationStateMap {
+  if (!raw) {
+    return {};
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const sanitized: NotificationStateMap = {};
+    if (!parsed || typeof parsed !== 'object') {
+      return sanitized;
+    }
+
+    for (const [id, entry] of Object.entries(parsed)) {
+      if (!entry || typeof entry !== 'object') {
+        continue;
+      }
+      const candidate = entry as {
+        e?: unknown;
+        n?: unknown;
+        enabled?: unknown;
+        notificationId?: unknown;
+      };
+      const rawEnabled = candidate.e !== undefined ? candidate.e : candidate.enabled;
+      const rawNotificationId =
+        candidate.n !== undefined ? candidate.n : candidate.notificationId;
+      sanitized[id] = {
+        enabled: typeof rawEnabled === 'boolean' ? rawEnabled : true,
+        notificationId: typeof rawNotificationId === 'string' ? rawNotificationId : null,
+      };
+    }
+    return sanitized;
+  } catch {
+    return {};
+  }
+}
+
+function serializeNotificationStates(states: NotificationStateMap): string {
+  const compact: Record<string, { e: boolean; n: string | null }> = {};
+  for (const [id, state] of Object.entries(states)) {
+    compact[id] = {
+      e: state.enabled,
+      n: state.notificationId ?? null,
+    };
+  }
+  return JSON.stringify(compact);
+}
+
+async function loadNotificationStatesUnlocked(): Promise<NotificationStateMap> {
+  if (cachedNotificationStates) {
+    return cachedNotificationStates;
+  }
+
+  try {
+    const raw = await readStorageValue(NOTIFICATION_STATE_STORAGE_KEY);
+    cachedNotificationStates = parseNotificationStates(raw);
+    return cachedNotificationStates;
+  } catch {
+    cachedNotificationStates = {};
+    return cachedNotificationStates;
+  }
+}
+
+async function persistRemindersCacheUnlocked(items: SavedReminder[]): Promise<void> {
+  try {
+    await writeStorageValue(REMINDERS_CACHE_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore cache write errors (e.g., SecureStore 2KB limit on large lists).
+  }
+}
+
+function scheduleNotificationStateUpdate(
+  reminderId: string,
+  state: PersistedNotificationState | null
+): void {
+  void enqueueStorageOp(async () => {
+    try {
+      const current = { ...(await loadNotificationStatesUnlocked()) };
+      if (state === null) {
+        delete current[reminderId];
+      } else {
+        current[reminderId] = state;
+      }
+      cachedNotificationStates = current;
+      await writeStorageValue(
+        NOTIFICATION_STATE_STORAGE_KEY,
+        serializeNotificationStates(current)
+      );
+      await persistRemindersCacheUnlocked(reminders);
+    } catch {
+      // Ignore storage write errors so reminder UI stays responsive.
+    }
+  });
+}
+
+export async function hydrateSavedReminders(): Promise<SavedReminder[]> {
+  if (hasHydratedCache && reminders.length > 0) {
+    return reminders;
+  }
+
+  return enqueueStorageOp(async () => {
+    hasHydratedCache = true;
+    const states = await loadNotificationStatesUnlocked();
+
+    if (reminders.length > 0) {
+      return reminders;
+    }
+
+    try {
+      const rawCache = await readStorageValue(REMINDERS_CACHE_STORAGE_KEY);
+      if (!rawCache) {
+        return reminders;
+      }
+
+      const parsed = JSON.parse(rawCache);
+      if (!Array.isArray(parsed)) {
+        return reminders;
+      }
+
+      reminders = parsed
+        .filter((item): item is SavedReminder => Boolean(item && typeof item.id === 'string'))
+        .map((item) => {
+          const persisted = states[item.id];
+          if (!persisted) {
+            return item;
+          }
+          return {
+            ...item,
+            notificationsEnabled: persisted.enabled,
+            notificationId: persisted.notificationId,
+          };
+        });
+      emitChange();
+    } catch {
+      // Ignore malformed cache and wait for backend sync.
+    }
+
+    return reminders;
+  });
+}
+
+export function addSavedReminder(
+  draft: ReminderDraft,
+  meta?: {
+    plantName?: string;
+    scheduleId?: string;
+    notificationId?: string | null;
+  }
+): SavedReminder {
+  const fallbackPlant = PLANT_OPTIONS.find((item) => item.id === draft.plantId);
+  const id = meta?.scheduleId ?? `rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const existing = reminders.find((item) => item.id === id);
+  const nextNotificationId = meta?.notificationId ?? null;
+
+  if (existing?.notificationId && existing.notificationId !== nextNotificationId) {
+    void cancelReminderNotification(existing.notificationId);
+  }
+
   const newReminder: SavedReminder = {
-    id: `rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id,
+    scheduleId: meta?.scheduleId,
+    notificationId: nextNotificationId,
     plantId: draft.plantId,
-    plantName: plant?.name ?? 'Planta',
+    plantName: meta?.plantName ?? fallbackPlant?.name ?? 'Planta',
     careType: draft.careType,
     dateIso: draft.date.toISOString(),
     timeHour: draft.timeHour,
@@ -76,22 +258,169 @@ export function addSavedReminder(draft: ReminderDraft): SavedReminder {
     createdAt: new Date().toISOString(),
   };
 
-  reminders = [newReminder, ...reminders];
+  reminders = [newReminder, ...reminders.filter((item) => item.id !== newReminder.id)];
+  scheduleNotificationStateUpdate(newReminder.id, {
+    enabled: newReminder.notificationsEnabled,
+    notificationId: newReminder.notificationId ?? null,
+  });
   emitChange();
   return newReminder;
 }
 
-export function toggleReminderNotification(reminderId: string): void {
+export function updateSavedReminder(
+  reminderId: string,
+  draft: ReminderDraft,
+  meta?: {
+    plantName?: string;
+    notificationId?: string | null;
+  }
+): SavedReminder | null {
+  const existing = reminders.find(
+    (item) => item.id === reminderId || item.scheduleId === reminderId
+  );
+  if (!existing) {
+    return null;
+  }
+
+  const nextNotificationId =
+    meta && 'notificationId' in meta
+      ? (meta.notificationId ?? null)
+      : (existing.notificationId ?? null);
+
+  if (existing.notificationId && existing.notificationId !== nextNotificationId) {
+    void cancelReminderNotification(existing.notificationId);
+  }
+
+  const updated: SavedReminder = {
+    ...existing,
+    plantId: draft.plantId,
+    plantName: meta?.plantName ?? existing.plantName,
+    careType: draft.careType,
+    dateIso: draft.date.toISOString(),
+    timeHour: draft.timeHour,
+    timeMinute: draft.timeMinute,
+    recurrence: draft.recurrence,
+    customRecurrence: { ...draft.customRecurrence },
+    notificationsEnabled: draft.notificationsEnabled,
+    notificationId: nextNotificationId,
+  };
+
+  reminders = reminders.map((item) => (item.id === existing.id ? updated : item));
+  scheduleNotificationStateUpdate(existing.id, {
+    enabled: updated.notificationsEnabled,
+    notificationId: updated.notificationId ?? null,
+  });
+  emitChange();
+  return updated;
+}
+
+export async function syncRemindersFromBackend(incoming: SavedReminder[]): Promise<void> {
+  return enqueueStorageOp(async () => {
+    const persistedById = await loadNotificationStatesUnlocked();
+    const previousById = new Map(reminders.map((item) => [item.id, item]));
+    const incomingIds = new Set(incoming.map((item) => item.id));
+
+    // Cancel any orphaned local notifications for reminders removed on the backend.
+    const orphanedNotificationIds = new Set<string>();
+    for (const prev of reminders) {
+      if (!incomingIds.has(prev.id) && prev.notificationId) {
+        orphanedNotificationIds.add(prev.notificationId);
+      }
+    }
+    for (const [persistedId, persistedState] of Object.entries(persistedById)) {
+      if (!incomingIds.has(persistedId) && persistedState.notificationId) {
+        orphanedNotificationIds.add(persistedState.notificationId);
+      }
+    }
+    if (orphanedNotificationIds.size > 0) {
+      await Promise.allSettled(
+        Array.from(orphanedNotificationIds).map((id) => cancelReminderNotification(id))
+      );
+    }
+
+    const nextPersisted: NotificationStateMap = {};
+    reminders = incoming.map((item) => {
+      const previous = previousById.get(item.id);
+      const persisted = persistedById[item.id];
+      const resolvedEnabled =
+        previous !== undefined
+          ? previous.notificationsEnabled
+          : persisted !== undefined
+            ? persisted.enabled
+            : item.notificationsEnabled;
+      const resolvedNotificationId =
+        previous !== undefined
+          ? (previous.notificationId ?? null)
+          : persisted !== undefined
+            ? persisted.notificationId
+            : (item.notificationId ?? null);
+
+      nextPersisted[item.id] = {
+        enabled: resolvedEnabled,
+        notificationId: resolvedNotificationId,
+      };
+
+      return {
+        ...item,
+        notificationId: resolvedNotificationId,
+        notificationsEnabled: resolvedEnabled,
+      };
+    });
+
+    cachedNotificationStates = nextPersisted;
+    try {
+      await writeStorageValue(
+        NOTIFICATION_STATE_STORAGE_KEY,
+        serializeNotificationStates(nextPersisted)
+      );
+    } catch {
+      // Ignore storage write errors.
+    }
+    await persistRemindersCacheUnlocked(reminders);
+
+    emitChange();
+  });
+}
+
+export function setReminderNotificationState(
+  reminderId: string,
+  notificationsEnabled: boolean,
+  notificationId: string | null
+): void {
   reminders = reminders.map((item) =>
     item.id === reminderId
-      ? { ...item, notificationsEnabled: !item.notificationsEnabled }
+      ? { ...item, notificationsEnabled, notificationId }
       : item
   );
+  scheduleNotificationStateUpdate(reminderId, {
+    enabled: notificationsEnabled,
+    notificationId,
+  });
+  emitChange();
+}
+
+export function toggleReminderNotification(reminderId: string): void {
+  let updatedState: PersistedNotificationState | null = null;
+  reminders = reminders.map((item) => {
+    if (item.id !== reminderId) {
+      return item;
+    }
+    const nextEnabled = !item.notificationsEnabled;
+    updatedState = {
+      enabled: nextEnabled,
+      notificationId: item.notificationId ?? null,
+    };
+    return { ...item, notificationsEnabled: nextEnabled };
+  });
+  if (updatedState) {
+    scheduleNotificationStateUpdate(reminderId, updatedState);
+  }
   emitChange();
 }
 
 export function removeSavedReminder(reminderId: string): void {
   reminders = reminders.filter((item) => item.id !== reminderId);
+  scheduleNotificationStateUpdate(reminderId, null);
   emitChange();
 }
 

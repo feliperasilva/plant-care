@@ -29,6 +29,7 @@ import {
   FloristStep1SwaggerDto,
   FloristStep2SwaggerDto,
   ForgotPasswordSwaggerDto,
+  GoogleLoginSwaggerDto,
   LoginSwaggerDto,
   LogoutSwaggerDto,
   RefreshTokenSwaggerDto,
@@ -49,6 +50,8 @@ import {
   floristStep2Schema,
   type ForgotPasswordInput,
   forgotPasswordSchema,
+  type GoogleLoginInput,
+  googleLoginSchema,
   type LoginInput,
   loginSchema,
   type RefreshTokenInput,
@@ -148,6 +151,18 @@ export class AuthController {
     @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailInput,
   ) {
     return this.authService.verifyEmail(body);
+  }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Sign in or register a client account using a Google ID token',
+  })
+  @ApiBody({ type: GoogleLoginSwaggerDto })
+  loginWithGoogle(
+    @Body(new ZodValidationPipe(googleLoginSchema)) body: GoogleLoginInput,
+  ) {
+    return this.authService.loginWithGoogle(body);
   }
 
   @Post('email/resend')

@@ -16,10 +16,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
+import { toApiError } from '@/services/api/errors';
 import { colors, spacing, typography } from '@/theme';
 
+import { useAuth } from './AuthContext';
+import { type LoginFieldErrors, validateLoginForm } from './authValidation';
 import { AuthDecorations } from './components/AuthDecorations';
+import { AuthErrorBanner } from './components/AuthErrorBanner';
 import { LoginBrand } from './components/LoginBrand';
 import { LoginTextField } from './components/LoginTextField';
 
@@ -29,13 +34,16 @@ export function LoginScreen() {
   const compactness = Math.min(1, Math.max(0, (844 - height) / 104));
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
+  const { login } = useAuth();
+  const { showToast } = useToast();
   const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const loadingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -47,25 +55,47 @@ export function LoginScreen() {
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
-
-      if (loadingTimeout.current !== null) {
-        clearTimeout(loadingTimeout.current);
-      }
     };
   }, []);
 
-  const handleLogin = () => {
-    if (loadingTimeout.current !== null) {
+  const handleLogin = async () => {
+    if (isLoading) {
+      return;
+    }
+
+    const validation = validateLoginForm(email, password);
+    if (!validation.isValid) {
+      setFieldErrors(validation.fieldErrors);
+      setErrorMessage(null);
+      if (validation.summaryMessage) {
+        showToast({ type: 'error', message: validation.summaryMessage });
+      }
       return;
     }
 
     Keyboard.dismiss();
+    setFieldErrors({});
+    setErrorMessage(null);
     setIsLoading(true);
-    loadingTimeout.current = setTimeout(() => {
-      loadingTimeout.current = null;
-      setIsLoading(false);
+
+    try {
+      await login({
+        email: email.trim().toLowerCase(),
+        password,
+        rememberMe,
+      });
+      showToast({ type: 'success', message: 'Login realizado com sucesso.' });
       router.replace('/');
-    }, 900);
+    } catch (error) {
+      const apiError = toApiError(
+        error,
+        'Não foi possível fazer login. Verifique suas credenciais e tente novamente.'
+      );
+      setErrorMessage(apiError.message);
+      showToast({ type: 'error', message: apiError.message, durationMs: 4000 });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -108,9 +138,16 @@ export function LoginScreen() {
                 autoCapitalize="none"
                 autoComplete="email"
                 autoCorrect={false}
+                error={fieldErrors.email}
                 iconName={{ ios: 'envelope', android: 'mail_outline', web: 'mail_outline' }}
                 keyboardType="email-address"
-                onChangeText={setEmail}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.email ? { ...current, email: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => passwordInputRef.current?.focus()}
                 placeholder="E-mail"
                 returnKeyType="next"
@@ -126,8 +163,15 @@ export function LoginScreen() {
                 autoCapitalize="none"
                 autoComplete="current-password"
                 autoCorrect={false}
+                error={fieldErrors.password}
                 iconName={{ ios: 'lock', android: 'lock', web: 'lock' }}
-                onChangeText={setPassword}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.password ? { ...current, password: undefined } : current
+                  );
+                }}
                 onSubmitEditing={handleLogin}
                 placeholder="Senha"
                 returnKeyType="go"
@@ -178,10 +222,12 @@ export function LoginScreen() {
               </Pressable>
             </View>
 
+            <AuthErrorBanner message={errorMessage} />
+
             <Button
               accessibilityLabel={isLoading ? 'Entrando' : 'Entrar'}
               loading={isLoading}
-              onPress={handleLogin}
+              onPress={() => void handleLogin()}
               style={[styles.primaryButton, { marginTop: space(28, 20) }]}
               title="Entrar"
               titleStyle={styles.buttonLabel}

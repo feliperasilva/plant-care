@@ -5,20 +5,21 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
+import { useAuth } from '@/features/auth/AuthContext';
 import { colors, radius, spacing, typography } from '@/theme';
 
 type HomeHeaderProps = {
   greetingName: string;
 };
 
-type QuickMenuRoute = '/reminders' | '/reminder' | '/explore' | '/login';
+type QuickMenuRoute = '/reminders' | '/reminder' | '/explore';
 
 interface QuickMenuItem {
   id: string;
   label: string;
   route: QuickMenuRoute;
-  iosSymbol: 'bell.badge' | 'plus.circle' | 'safari' | 'person.circle';
-  materialSymbol: 'notifications_active' | 'add_circle_outline' | 'explore' | 'account_circle';
+  iosSymbol: 'bell.badge' | 'plus.circle' | 'safari';
+  materialSymbol: 'notifications_active' | 'add_circle_outline' | 'explore';
 }
 
 const QUICK_MENU_ITEMS: readonly QuickMenuItem[] = [
@@ -43,22 +44,25 @@ const QUICK_MENU_ITEMS: readonly QuickMenuItem[] = [
     iosSymbol: 'safari',
     materialSymbol: 'explore',
   },
-  {
-    id: 'login',
-    label: 'Entrar',
-    route: '/login',
-    iosSymbol: 'person.circle',
-    materialSymbol: 'account_circle',
-  },
 ];
 
 export function HomeHeader({ greetingName }: HomeHeaderProps) {
   const router = useRouter();
+  const { isAuthenticated, logout } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
 
   const handleNavigate = (route: QuickMenuRoute) => {
     setMenuVisible(false);
     router.navigate(route);
+  };
+
+  const handleAuthAction = async () => {
+    setMenuVisible(false);
+    if (isAuthenticated) {
+      await logout();
+      return;
+    }
+    router.navigate('/login');
   };
 
   return (
@@ -96,27 +100,50 @@ export function HomeHeader({ greetingName }: HomeHeaderProps) {
         visible={menuVisible}>
         <Pressable onPress={() => setMenuVisible(false)} style={styles.backdrop}>
           <Pressable onPress={(event) => event.stopPropagation()} style={styles.menuPopover}>
-            {QUICK_MENU_ITEMS.map((item, index) => {
-              const isLast = index === QUICK_MENU_ITEMS.length - 1;
-              return (
-                <Pressable
-                  accessibilityRole="button"
-                  key={item.id}
-                  onPress={() => handleNavigate(item.route)}
-                  style={[styles.menuItem, !isLast && styles.menuItemDivider]}>
-                  <SymbolView
-                    name={{
-                      ios: item.iosSymbol,
-                      android: item.materialSymbol,
-                      web: item.materialSymbol,
-                    }}
-                    size={18}
-                    tintColor={colors.semantic.actionPrimary}
-                  />
-                  <Typography style={styles.menuItemLabel}>{item.label}</Typography>
-                </Pressable>
-              );
-            })}
+            {QUICK_MENU_ITEMS.map((item) => (
+              <Pressable
+                accessibilityRole="button"
+                key={item.id}
+                onPress={() => handleNavigate(item.route)}
+                style={[styles.menuItem, styles.menuItemDivider]}>
+                <SymbolView
+                  name={{
+                    ios: item.iosSymbol,
+                    android: item.materialSymbol,
+                    web: item.materialSymbol,
+                  }}
+                  size={18}
+                  tintColor={colors.semantic.actionPrimary}
+                />
+                <Typography style={styles.menuItemLabel}>{item.label}</Typography>
+              </Pressable>
+            ))}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleAuthAction()}
+              style={styles.menuItem}>
+              <SymbolView
+                name={
+                  isAuthenticated
+                    ? {
+                        ios: 'rectangle.portrait.and.arrow.right',
+                        android: 'logout',
+                        web: 'logout',
+                      }
+                    : {
+                        ios: 'person.circle',
+                        android: 'account_circle',
+                        web: 'account_circle',
+                      }
+                }
+                size={18}
+                tintColor={colors.semantic.actionPrimary}
+              />
+              <Typography style={styles.menuItemLabel}>
+                {isAuthenticated ? 'Sair' : 'Entrar'}
+              </Typography>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>

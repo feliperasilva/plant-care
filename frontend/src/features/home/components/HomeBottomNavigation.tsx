@@ -1,52 +1,52 @@
-import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
 import { colors, radius, typography } from '@/theme';
 
-type ActiveTabKey = 'home' | 'explore';
+export type BottomNavTabId = 'home' | 'plants' | 'explore' | 'weather' | 'profile';
 
 type HomeBottomNavigationProps = {
   bottomInset: number;
-  activeTab?: ActiveTabKey;
+  activeTab?: BottomNavTabId;
 };
 
 const tabs = [
   {
-    key: 'home',
+    id: 'home' as const,
     label: 'Início',
+    route: '/' as const,
     name: { ios: 'house.fill', android: 'home', web: 'home' },
     iconSize: 21,
-    route: '/' as const,
   },
   {
-    key: 'plants',
+    id: 'plants' as const,
     label: 'Minhas plantas',
+    route: '/plants' as const,
     name: { ios: 'leaf.fill', android: 'eco', web: 'eco' },
     iconSize: 21,
-    route: null,
   },
   {
-    key: 'explore',
+    id: 'explore' as const,
     label: 'Explorar',
+    route: '/explore' as const,
     name: { ios: 'safari', android: 'explore', web: 'explore' },
     iconSize: 24,
-    route: '/explore' as const,
   },
   {
-    key: 'weather',
+    id: 'weather' as const,
     label: 'Clima',
+    route: '/weather' as const,
     name: { ios: 'cloud.sun.fill', android: 'partly_cloudy_day', web: 'partly_cloudy_day' },
     iconSize: 21,
-    route: null,
   },
   {
-    key: 'profile',
+    id: 'profile' as const,
     label: 'Perfil',
+    route: '/profile' as const,
     name: { ios: 'person.crop.circle.fill', android: 'person', web: 'person' },
     iconSize: 21,
-    route: null,
   },
 ] as const;
 
@@ -70,18 +70,18 @@ export function HomeBottomNavigation({
         },
       ]}>
       {tabs.map((tab) => {
-        const selected = tab.key === activeTab;
-        const tintColor = selected ? colors.green[600] : colors.neutral.gray600;
+        const isSelected = tab.id === activeTab;
+        const tintColor = isSelected ? colors.green[600] : colors.neutral.gray600;
 
         return (
           <Pressable
             key={tab.label}
             accessibilityLabel={tab.label}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            aria-selected={selected}
+            accessibilityState={{ selected: isSelected }}
+            aria-selected={isSelected}
             onPress={() => {
-              if (tab.route && !selected) {
+              if (tab.route && !isSelected) {
                 router.navigate(tab.route);
               }
             }}
@@ -89,7 +89,7 @@ export function HomeBottomNavigation({
             <View
               style={[
                 styles.iconContainer,
-                selected && styles.selectedIconContainer,
+                isSelected && styles.selectedIconContainer,
               ]}>
               <SymbolView name={tab.name} size={tab.iconSize} tintColor={tintColor} />
             </View>

@@ -120,3 +120,11 @@ export class ResendVerificationSwaggerDto {
   @ApiProperty({ example: 'joao@verdevida.com.br' })
   email: string;
 }
+
+export class GoogleLoginSwaggerDto {
+  @ApiProperty({
+    description: 'Google Sign-In ID token returned by the mobile/web client',
+    example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...',
+  })
+  idToken: string;
+}

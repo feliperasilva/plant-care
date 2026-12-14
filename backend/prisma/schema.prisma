@@ -11,6 +11,10 @@ enum AccountRole {
   FLORIST
 }
 
+enum OAuthProvider {
+  GOOGLE
+}
+
 enum AccountStatus {
   PENDING_EMAIL_VERIFICATION
   ACTIVE
@@ -51,7 +55,7 @@ enum CareScheduleStatus {
 model Account {
   id                      String                   @id @default(uuid()) @db.Char(36)
   email                   String                   @unique @db.VarChar(255)
-  passwordHash            String                   @map("password_hash") @db.VarChar(255)
+  passwordHash            String?                  @map("password_hash") @db.VarChar(255)
   role                    AccountRole
   status                  AccountStatus            @default(ACTIVE)
   emailVerifiedAt         DateTime?                @map("email_verified_at")
@@ -66,8 +70,22 @@ model Account {
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
   followedFlorists        FloristFollow[]
+  oauthAccounts           OAuthAccount[]
 
   @@map("accounts")
+}
+
+model OAuthAccount {
+  id                String        @id @default(uuid()) @db.Char(36)
+  accountId         String        @map("account_id") @db.Char(36)
+  provider          OAuthProvider
+  providerAccountId String        @map("provider_account_id") @db.VarChar(255)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  account           Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([accountId])
+  @@map("oauth_accounts")
 }
 
 model ClientProfile {

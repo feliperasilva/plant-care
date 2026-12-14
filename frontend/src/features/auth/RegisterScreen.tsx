@@ -17,10 +17,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
+import { toApiError } from '@/services/api/errors';
 import { colors, spacing, typography } from '@/theme';
 
+import { useAuth } from './AuthContext';
+import { type RegisterFieldErrors, validateRegisterForm } from './authValidation';
 import { AuthDecorations } from './components/AuthDecorations';
+import { AuthErrorBanner } from './components/AuthErrorBanner';
 import { LoginBrand } from './components/LoginBrand';
 import { LoginTextField } from './components/LoginTextField';
 
@@ -30,6 +35,8 @@ export function RegisterScreen() {
   const compactness = Math.min(1, Math.max(0, (844 - height) / 104));
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
+  const { registerClient } = useAuth();
+  const { showToast } = useToast();
   const nameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -38,6 +45,9 @@ export function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -51,6 +61,52 @@ export function RegisterScreen() {
       hideSubscription.remove();
     };
   }, []);
+
+  const handleRegister = async () => {
+    if (isLoading) {
+      return;
+    }
+
+    const validation = validateRegisterForm({
+      name: fullName,
+      email,
+      password,
+      confirmPassword: passwordConfirmation,
+    });
+    if (!validation.isValid) {
+      setFieldErrors(validation.fieldErrors);
+      setErrorMessage(null);
+      if (validation.summaryMessage) {
+        showToast({ type: 'error', message: validation.summaryMessage });
+      }
+      return;
+    }
+
+    Keyboard.dismiss();
+    setFieldErrors({});
+    setErrorMessage(null);
+    setIsLoading(true);
+
+    try {
+      await registerClient({
+        name: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        confirmPassword: passwordConfirmation,
+      });
+      showToast({ type: 'success', message: 'Cadastro concluído com sucesso.' });
+      router.replace('/');
+    } catch (error) {
+      const apiError = toApiError(
+        error,
+        'Não foi possível concluir o cadastro. Verifique os dados e tente novamente.'
+      );
+      setErrorMessage(apiError.message);
+      showToast({ type: 'error', message: apiError.message, durationMs: 4000 });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -110,8 +166,15 @@ export function RegisterScreen() {
                 autoComplete="name"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
-                iconName={{ ios: 'envelope', android: 'mail_outline', web: 'mail_outline' }}
-                onChangeText={setFullName}
+                error={fieldErrors.name}
+                iconName={{ ios: 'person', android: 'person', web: 'person' }}
+                onChangeText={(value) => {
+                  setFullName(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.name ? { ...current, name: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => emailInputRef.current?.focus()}
                 placeholder="Nome completo"
                 returnKeyType="next"
@@ -125,9 +188,16 @@ export function RegisterScreen() {
                 autoComplete="email"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
+                error={fieldErrors.email}
                 iconName={{ ios: 'envelope', android: 'mail_outline', web: 'mail_outline' }}
                 keyboardType="email-address"
-                onChangeText={setEmail}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.email ? { ...current, email: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => passwordInputRef.current?.focus()}
                 placeholder="E-mail"
                 returnKeyType="next"
@@ -141,8 +211,15 @@ export function RegisterScreen() {
                 autoComplete="new-password"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
+                error={fieldErrors.password}
                 iconName={{ ios: 'lock', android: 'lock', web: 'lock' }}
-                onChangeText={setPassword}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.password ? { ...current, password: undefined } : current
+                  );
+                }}
                 onSubmitEditing={() => confirmationInputRef.current?.focus()}
                 placeholder="Senha"
                 returnKeyType="next"
@@ -157,9 +234,16 @@ export function RegisterScreen() {
                 autoComplete="new-password"
                 autoCorrect={false}
                 contentPaddingHorizontal={15}
+                error={fieldErrors.confirmPassword}
                 iconName={{ ios: 'lock', android: 'lock', web: 'lock' }}
-                onChangeText={setPasswordConfirmation}
-                onSubmitEditing={() => Keyboard.dismiss()}
+                onChangeText={(value) => {
+                  setPasswordConfirmation(value);
+                  setErrorMessage(null);
+                  setFieldErrors((current) =>
+                    current.confirmPassword ? { ...current, confirmPassword: undefined } : current
+                  );
+                }}
+                onSubmitEditing={() => void handleRegister()}
                 placeholder="Confirmar senha"
                 returnKeyType="done"
                 secureTextEntry
@@ -168,9 +252,12 @@ export function RegisterScreen() {
               />
             </View>
 
+            <AuthErrorBanner message={errorMessage} />
+
             <Button
-              accessibilityHint="O cadastro ainda não está disponível."
-              accessibilityLabel="Criar conta"
+              accessibilityLabel={isLoading ? 'Criando conta' : 'Criar conta'}
+              loading={isLoading}
+              onPress={() => void handleRegister()}
               style={[styles.primaryButton, { marginTop: space(24, 16) }]}
               title="Criar conta"
               titleStyle={styles.buttonLabel}
