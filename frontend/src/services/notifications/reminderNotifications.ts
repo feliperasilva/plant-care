@@ -126,6 +126,29 @@ function buildTrigger(params: {
   const minute = params.scheduledAt.getMinutes();
 
   if (params.recurrence === 'daily') {
+    const now = new Date();
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    const todayTriggerTime = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      hour,
+      minute,
+      0,
+      0
+    );
+
+    // If today's occurrence was already completed early and next scheduledAt is a future day
+    // before today's hour:minute has passed, schedule for the exact future date so it won't
+    // fire again today.
+    if (params.scheduledAt.getTime() > endOfToday.getTime() && now < todayTriggerTime) {
+      return {
+        type: SchedulableTriggerInputTypes.DATE,
+        date: params.scheduledAt,
+        ...androidProps,
+      };
+    }
+
     return {
       type: SchedulableTriggerInputTypes.DAILY,
       hour,

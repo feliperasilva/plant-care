@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -32,7 +32,8 @@ import { LoginTextField } from './components/LoginTextField';
 export function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const compactness = Math.min(1, Math.max(0, (844 - height) / 104));
+  const usableHeight = Math.max(0, height - insets.top - insets.bottom);
+  const compactness = Math.min(1, Math.max(0, (820 - usableHeight) / 200));
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
   const { registerClient } = useAuth();
@@ -48,19 +49,6 @@ export function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSubscription = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
-    const hideSubscription = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
-
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
-  }, []);
 
   const handleRegister = async () => {
     if (isLoading) {
@@ -110,7 +98,7 @@ export function RegisterScreen() {
 
   return (
     <View style={styles.screen}>
-      <AuthDecorations isKeyboardVisible={isKeyboardVisible} variant="register" />
+      <AuthDecorations variant="register" />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -119,9 +107,9 @@ export function RegisterScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              justifyContent: compactness > 0 ? 'center' : 'flex-start',
-              paddingTop: Math.max(space(20, 8), insets.top + space(2, 6)),
-              paddingBottom: Math.max(space(38, 12), insets.bottom + 8),
+              justifyContent: 'flex-start',
+              paddingTop: insets.top + space(16, 8),
+              paddingBottom: insets.bottom + space(28, 12),
             },
           ]}
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -132,33 +120,36 @@ export function RegisterScreen() {
             <Pressable
               accessibilityLabel="Voltar ao Login"
               accessibilityRole="button"
+              hitSlop={8}
               onPress={() => router.replace('/login')}
-              style={[styles.backButton, { marginBottom: space(6, 2) }]}>
+              style={[styles.backButton, { marginBottom: space(10, 4) }]}>
               <SymbolView
                 accessibilityElementsHidden
                 importantForAccessibility="no"
-                name={{ ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }}
-                size={44}
+                name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
+                size={26}
                 tintColor={colors.semantic.actionPrimary}
               />
             </Pressable>
 
             <LoginBrand
-              scale={1 - compactness * 0.12}
-              style={{ marginBottom: space(43, 18) }}
+              scale={1 - compactness * 0.16}
+              style={{ marginBottom: space(28, 12) }}
             />
+
+            <View style={[styles.accentDivider, { marginBottom: space(18, 10) }]} />
 
             <Typography style={styles.title} variant="title">
               Criar conta
             </Typography>
             <Typography
               color="textSecondary"
-              style={[styles.supportingText, { marginTop: space(15, 10) }]}
+              style={[styles.supportingText, { marginTop: space(10, 6) }]}
               variant="bodySmall">
               Crie sua conta para começar a cuidar das suas plantas.
             </Typography>
 
-            <View style={{ gap: space(12, 8), marginTop: space(24, 16) }}>
+            <View style={{ gap: space(12, 8), marginTop: space(24, 12) }}>
               <LoginTextField
                 ref={nameInputRef}
                 accessibilityLabel="Nome completo"
@@ -258,12 +249,12 @@ export function RegisterScreen() {
               accessibilityLabel={isLoading ? 'Criando conta' : 'Criar conta'}
               loading={isLoading}
               onPress={() => void handleRegister()}
-              style={[styles.primaryButton, { marginTop: space(24, 16) }]}
+              style={[styles.primaryButton, { marginTop: space(24, 14) }]}
               title="Criar conta"
               titleStyle={styles.buttonLabel}
             />
 
-            <View style={[styles.divider, { marginTop: space(24, 16) }]}>
+            <View style={[styles.divider, { marginTop: space(22, 12) }]}>
               <View style={styles.dividerLine} />
               <Typography color="textMuted" style={styles.dividerLabel} variant="caption">
                 ou
@@ -284,7 +275,7 @@ export function RegisterScreen() {
                   style={styles.googleIconSlot}
                 />
               }
-              style={[styles.googleButton, { marginTop: space(14, 10) }]}
+              style={[styles.googleButton, { marginTop: space(14, 8) }]}
               title="Continuar com o Google"
               titleStyle={styles.buttonLabel}
               variant="outline"
@@ -295,7 +286,7 @@ export function RegisterScreen() {
               accessibilityRole="link"
               hitSlop={{ top: 13, bottom: 13 }}
               onPress={() => router.replace('/login')}
-              style={[styles.loginLink, { marginTop: space(32, 18) }]}>
+              style={[styles.loginLink, { marginTop: space(28, 14) }]}>
               <Typography color="textSecondary" style={styles.loginLinkText} variant="caption">
                 Já tem uma conta?{' '}
                 <Typography color="actionPrimary" style={styles.loginLinkAction} variant="caption">
@@ -331,19 +322,26 @@ const styles = StyleSheet.create({
     maxWidth: 342,
   },
   backButton: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
+    marginLeft: -8,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
-    marginLeft: -8,
+  },
+  accentDivider: {
+    width: 32,
+    height: 3,
+    borderRadius: 999,
+    backgroundColor: colors.primary.accent,
   },
   title: {
     color: colors.green[800],
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize['2xl'],
     lineHeight: 31.2,
-    letterSpacing: typography.letterSpacing.normal,
+    letterSpacing: typography.letterSpacing.tight,
   },
   supportingText: {
     fontFamily: typography.fontFamily.regular,

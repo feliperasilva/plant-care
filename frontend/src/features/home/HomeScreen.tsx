@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -27,6 +27,17 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { isAuthenticated, isRestoring, user } = useAuth();
   const { data, isLoading, isRefreshing, errorMessage, refresh } = useHomeData();
+  const hasMountedFocusRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasMountedFocusRef.current) {
+        hasMountedFocusRef.current = true;
+        return;
+      }
+      refresh();
+    }, [refresh])
+  );
 
   useEffect(() => {
     if (!isRestoring && !isAuthenticated) {

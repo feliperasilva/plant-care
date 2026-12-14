@@ -251,11 +251,7 @@ export function WeatherScreen() {
   );
 
   const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace('/');
+    router.navigate('/');
   };
 
   const handleRequestLocationAccess = async () => {

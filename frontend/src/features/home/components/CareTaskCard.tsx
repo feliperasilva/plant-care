@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
@@ -19,46 +20,71 @@ const taskIcons = {
     android: 'sprinkler',
     web: 'sprinkler',
   },
+  fertilizing: { ios: 'leaf.fill', android: 'eco', web: 'eco' },
+  pruning: { ios: 'scissors', android: 'content_cut', web: 'content_cut' },
+  repotting: { ios: 'leaf.arrow.triangle.circlepath', android: 'yard', web: 'yard' },
+  other: { ios: 'sparkles', android: 'spa', web: 'spa' },
 } as const;
 
 export function CareTaskCard({ task }: CareTaskCardProps) {
+  const router = useRouter();
+
+  const handlePress = () => {
+    if (!task.plantId) {
+      return;
+    }
+    router.push({ pathname: '/plant-detail', params: { id: task.plantId } });
+  };
+
   return (
-    <Card style={styles.card}>
-      <Image
-        accessibilityLabel={`Foto de ${task.plantName}`}
-        contentFit="cover"
-        source={task.imageSource}
-        style={styles.photo}
-      />
-
-      <View style={styles.textColumn}>
-        <Typography style={styles.plantName}>{task.plantName}</Typography>
-        <Typography color="textSecondary" style={styles.taskLabel}>
-          {task.taskLabel}
-        </Typography>
-      </View>
-
-      <SymbolView
-        name={taskIcons[task.kind]}
-        size={16}
-        tintColor={colors.semantic.actionPrimary}
-      />
-
-      <View
-        accessible={false}
-        importantForAccessibility="no"
-        style={styles.chevronContainer}>
-        <SymbolView
-          name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-          size={18}
-          tintColor={colors.neutral.gray600}
+    <Pressable
+      accessibilityHint="Abre os detalhes da planta para concluir este cuidado"
+      accessibilityLabel={`${task.plantName}: ${task.taskLabel}`}
+      accessibilityRole="button"
+      disabled={!task.plantId}
+      onPress={handlePress}
+      style={({ pressed }) => [pressed && styles.pressed]}>
+      <Card style={styles.card}>
+        <Image
+          accessibilityLabel={`Foto de ${task.plantName}`}
+          contentFit="cover"
+          contentPosition="center"
+          source={task.imageUri ? { uri: task.imageUri } : task.imageSource}
+          style={styles.photo}
         />
-      </View>
-    </Card>
+
+        <View style={styles.textColumn}>
+          <Typography style={styles.plantName}>{task.plantName}</Typography>
+          <Typography color="textSecondary" style={styles.taskLabel}>
+            {task.taskLabel}
+          </Typography>
+        </View>
+
+        <SymbolView
+          name={taskIcons[task.kind]}
+          size={16}
+          tintColor={colors.semantic.actionPrimary}
+        />
+
+        <View
+          accessible={false}
+          importantForAccessibility="no"
+          style={styles.chevronContainer}>
+          <SymbolView
+            name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+            size={18}
+            tintColor={colors.neutral.gray600}
+          />
+        </View>
+      </Card>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  pressed: {
+    opacity: 0.9,
+  },
   card: {
     width: '100%',
     height: 80,

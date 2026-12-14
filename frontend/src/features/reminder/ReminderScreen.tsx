@@ -140,6 +140,7 @@ export function ReminderScreen() {
   const editingReminder = scheduleId
     ? savedReminders.find((item) => item.id === scheduleId || item.scheduleId === scheduleId)
     : undefined;
+  const isCompletedRepeatMode = editingReminder?.status === 'COMPLETED';
   const hasEditingReminderRef = useRef(Boolean(editingReminder));
   const loadedScheduleIdRef = useRef<string | null>(null);
 
@@ -166,15 +167,22 @@ export function ReminderScreen() {
     }
 
     loadedScheduleIdRef.current = scheduleId;
+    const savedDate = new Date(editingReminder.dateIso);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const initialDate =
+      editingReminder.status === 'COMPLETED' && savedDate < todayStart ? new Date() : savedDate;
+
     setDraft({
       plantId: editingReminder.plantId,
       careType: editingReminder.careType,
-      date: new Date(editingReminder.dateIso),
+      date: initialDate,
       timeHour: editingReminder.timeHour,
       timeMinute: editingReminder.timeMinute,
       recurrence: editingReminder.recurrence,
       customRecurrence: { ...editingReminder.customRecurrence },
-      notificationsEnabled: editingReminder.notificationsEnabled,
+      notificationsEnabled:
+        editingReminder.status === 'COMPLETED' ? true : editingReminder.notificationsEnabled,
     });
   }, [editingReminder, scheduleId]);
 
@@ -302,7 +310,7 @@ export function ReminderScreen() {
         : null;
 
     try {
-      if (isEditMode && scheduleId) {
+      if (isEditMode && scheduleId && !isCompletedRepeatMode) {
         const targetScheduleId = editingReminder?.scheduleId ?? scheduleId;
         await updateCareSchedule(targetScheduleId, {
           type: mapCareTypeToApi(draft.careType),
@@ -378,7 +386,7 @@ export function ReminderScreen() {
           showToast({ type: 'success', message: 'Lembrete atualizado com sucesso.' });
         }
 
-        router.replace('/reminders');
+        router.navigate('/reminders');
         return;
       }
 
@@ -431,7 +439,7 @@ export function ReminderScreen() {
         showToast({ type: 'success', message: 'Lembrete criado com sucesso.' });
       }
 
-      router.replace('/reminders');
+      router.navigate('/reminders');
     } catch (error) {
       const failureMessage = toApiError(
         error,
@@ -458,7 +466,13 @@ export function ReminderScreen() {
         showsVerticalScrollIndicator={false}>
         <ReminderHeader
           onBack={navigateHome}
-          title={isEditMode ? 'Editar lembrete' : 'Definir lembrete'}
+          title={
+            isCompletedRepeatMode
+              ? 'Repetir lembrete'
+              : isEditMode
+                ? 'Editar lembrete'
+                : 'Definir lembrete'
+          }
         />
         <ReminderIntro />
 
@@ -538,7 +552,11 @@ export function ReminderScreen() {
                 <ActivityIndicator color={colors.semantic.textInverse} size="small" />
               ) : (
                 <Typography style={styles.saveText}>
-                  {isEditMode ? 'Salvar alterações' : 'Salvar lembrete'}
+                  {isCompletedRepeatMode
+                    ? 'Reativar lembrete'
+                    : isEditMode
+                      ? 'Salvar alterações'
+                      : 'Salvar lembrete'}
                 </Typography>
               )}
             </Pressable>

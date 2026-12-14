@@ -96,7 +96,7 @@ export function EditProfileScreen() {
   );
 
   const handleBack = () => {
-    router.replace('/profile');
+    router.navigate('/profile');
   };
 
   const handleTakePhoto = async () => {
@@ -248,6 +248,7 @@ export function EditProfileScreen() {
                 <Image
                   accessibilityLabel="Foto de perfil"
                   contentFit="cover"
+                  contentPosition={{ top: '25%', left: '50%' }}
                   source={{ uri: avatarUri }}
                   style={styles.avatarPreview}
                 />

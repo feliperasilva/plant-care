@@ -190,19 +190,19 @@ export function AddPlantScreen() {
 
   const handleBack = () => {
     if (editingPlantId) {
-      router.replace({ pathname: '/plant-detail', params: { id: editingPlantId } });
+      router.navigate({ pathname: '/plant-detail', params: { id: editingPlantId } });
       return;
     }
     if (router.canGoBack()) {
       router.back();
       return;
     }
-    router.replace('/');
+    router.navigate('/');
   };
 
   const handleTakePhoto = async () => {
     try {
-      const result = await pickImageFromCamera([4, 3]);
+      const result = await pickImageFromCamera([4, 3], false);
       if (result.permissionDenied) {
         showToast({
           type: 'error',
@@ -226,7 +226,7 @@ export function AddPlantScreen() {
 
   const handlePickFromGallery = async () => {
     try {
-      const result = await pickImageFromGallery([4, 3]);
+      const result = await pickImageFromGallery([4, 3], false);
       if (result.permissionDenied) {
         showToast({
           type: 'error',
@@ -369,7 +369,7 @@ export function AddPlantScreen() {
         await setLocalPlantPhoto(editingPlantId, photoUri);
 
         showToast({ type: 'success', message: 'Planta atualizada com sucesso.' });
-        router.replace({ pathname: '/plant-detail', params: { id: editingPlantId } });
+        router.navigate({ pathname: '/plant-detail', params: { id: editingPlantId } });
       } else {
         const created = await createPlant({
           name: trimmedName,
