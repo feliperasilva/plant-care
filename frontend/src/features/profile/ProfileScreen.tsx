@@ -527,12 +527,7 @@ export function ProfileScreen() {
           <View style={styles.groupCard}>
             <Pressable
               accessibilityRole="button"
-              onPress={() =>
-                showToast({
-                  type: 'info',
-                  message: 'Central de ajuda disponível em breve.',
-                })
-              }
+              onPress={() => router.push('/help-center')}
               style={[styles.menuRow, styles.rowDivider]}>
               <SymbolView
                 accessibilityElementsHidden
