@@ -1,12 +1,11 @@
-import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
 
 import {
   cancelReminderNotification,
   scheduleReminderNotification,
 } from '@/services/notifications/reminderNotifications';
 import type { CareLogType, CareScheduleDto } from '@/services/plants/plantsApi';
+import { getStorageItem, setStorageItem } from '@/services/storage/appStorage';
 
 import { PLANT_OPTIONS } from './reminderOptions';
 import type { CareType, CustomRecurrenceConfig, RecurrenceType, ReminderDraft } from '../types';
@@ -68,28 +67,6 @@ function enqueueStorageOp<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function readStorageValue(key: string): Promise<string | null> {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage.getItem(key);
-    }
-    return null;
-  }
-
-  return SecureStore.getItemAsync(key);
-}
-
-async function writeStorageValue(key: string, value: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(key, value);
-    }
-    return;
-  }
-
-  await SecureStore.setItemAsync(key, value);
-}
-
 function parseNotificationStates(raw: string | null): NotificationStateMap {
   if (!raw) {
     return {};
@@ -143,20 +120,26 @@ async function loadNotificationStatesUnlocked(): Promise<NotificationStateMap> {
   }
 
   try {
-    const raw = await readStorageValue(NOTIFICATION_STATE_STORAGE_KEY);
+    const raw = await getStorageItem(NOTIFICATION_STATE_STORAGE_KEY);
     cachedNotificationStates = parseNotificationStates(raw);
     return cachedNotificationStates;
-  } catch {
+  } catch (error) {
+    console.warn('[reminderStore] Failed to load notification states:', error);
     cachedNotificationStates = {};
     return cachedNotificationStates;
   }
 }
 
-async function persistRemindersCacheUnlocked(items: SavedReminder[]): Promise<void> {
+async function persistRemindersCacheUnlocked(items: SavedReminder[]): Promise<boolean> {
   try {
-    await writeStorageValue(REMINDERS_CACHE_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // Ignore cache write errors (e.g., SecureStore 2KB limit on large lists).
+    await setStorageItem(REMINDERS_CACHE_STORAGE_KEY, JSON.stringify(items));
+    return true;
+  } catch (error) {
+    console.warn(
+      `[reminderStore] Failed to persist reminders cache (${items.length} items):`,
+      error
+    );
+    return false;
   }
 }
 
@@ -172,14 +155,17 @@ function scheduleNotificationStateUpdate(
       } else {
         current[reminderId] = state;
       }
-      cachedNotificationStates = current;
-      await writeStorageValue(
+      await setStorageItem(
         NOTIFICATION_STATE_STORAGE_KEY,
         serializeNotificationStates(current)
       );
+      cachedNotificationStates = current;
       await persistRemindersCacheUnlocked(reminders);
-    } catch {
-      // Ignore storage write errors so reminder UI stays responsive.
+    } catch (error) {
+      console.warn(
+        `[reminderStore] Failed to persist notification state for "${reminderId}":`,
+        error
+      );
     }
   });
 }
@@ -198,7 +184,7 @@ export async function hydrateSavedReminders(): Promise<SavedReminder[]> {
     }
 
     try {
-      const rawCache = await readStorageValue(REMINDERS_CACHE_STORAGE_KEY);
+      const rawCache = await getStorageItem(REMINDERS_CACHE_STORAGE_KEY);
       if (!rawCache) {
         return reminders;
       }
@@ -222,8 +208,8 @@ export async function hydrateSavedReminders(): Promise<SavedReminder[]> {
           };
         });
       emitChange();
-    } catch {
-      // Ignore malformed cache and wait for backend sync.
+    } catch (error) {
+      console.warn('[reminderStore] Failed to hydrate reminders cache:', error);
     }
 
     return reminders;
@@ -373,16 +359,19 @@ export async function syncRemindersFromBackend(incoming: SavedReminder[]): Promi
       };
     });
 
-    cachedNotificationStates = nextPersisted;
     try {
-      await writeStorageValue(
+      await setStorageItem(
         NOTIFICATION_STATE_STORAGE_KEY,
         serializeNotificationStates(nextPersisted)
       );
-    } catch {
-      // Ignore storage write errors.
+      cachedNotificationStates = nextPersisted;
+      await persistRemindersCacheUnlocked(reminders);
+    } catch (error) {
+      console.warn(
+        `[reminderStore] Failed to persist synced notification states (${Object.keys(nextPersisted).length} entries):`,
+        error
+      );
     }
-    await persistRemindersCacheUnlocked(reminders);
 
     emitChange();
   });

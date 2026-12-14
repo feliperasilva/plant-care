@@ -1,6 +1,9 @@
-import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+
+import {
+  getStorageItem,
+  setStorageItem,
+} from '@/services/storage/appStorage';
 
 const AVATAR_STORAGE_KEY = 'plantcare.profile.avatarUri';
 const REMOVED_SENTINEL = '__removed__';
@@ -26,35 +29,13 @@ function getSnapshot(): string | null | undefined {
   return localAvatarUri;
 }
 
-async function writeStorage(value: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(AVATAR_STORAGE_KEY, value);
-    }
-    return;
-  }
-
-  await SecureStore.setItemAsync(AVATAR_STORAGE_KEY, value);
-}
-
-async function readStorage(): Promise<string | null> {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage.getItem(AVATAR_STORAGE_KEY);
-    }
-    return null;
-  }
-
-  return SecureStore.getItemAsync(AVATAR_STORAGE_KEY);
-}
-
 export async function hydrateLocalProfileAvatarUri(): Promise<string | null | undefined> {
   if (hasHydrated) {
     return localAvatarUri;
   }
 
   try {
-    const stored = await readStorage();
+    const stored = await getStorageItem(AVATAR_STORAGE_KEY);
     hasHydrated = true;
     if (stored === REMOVED_SENTINEL) {
       localAvatarUri = null;
@@ -64,8 +45,9 @@ export async function hydrateLocalProfileAvatarUri(): Promise<string | null | un
       localAvatarUri = undefined;
     }
     emitChange();
-  } catch {
+  } catch (error) {
     hasHydrated = true;
+    console.warn('[profilePhotoStore] Failed to hydrate profile avatar:', error);
   }
 
   return localAvatarUri;
@@ -74,18 +56,25 @@ export async function hydrateLocalProfileAvatarUri(): Promise<string | null | un
 export async function setLocalProfileAvatarUri(
   uri: string | null | undefined
 ): Promise<void> {
-  localAvatarUri = uri;
-  hasHydrated = true;
-  emitChange();
+  if (uri === undefined) {
+    localAvatarUri = undefined;
+    hasHydrated = true;
+    emitChange();
+    return;
+  }
 
   try {
     if (uri === null) {
-      await writeStorage(REMOVED_SENTINEL);
-    } else if (uri) {
-      await writeStorage(uri);
+      await setStorageItem(AVATAR_STORAGE_KEY, REMOVED_SENTINEL);
+    } else {
+      await setStorageItem(AVATAR_STORAGE_KEY, uri);
     }
-  } catch {
-    // Keep in-memory state if storage quota is exceeded.
+    localAvatarUri = uri;
+    hasHydrated = true;
+    emitChange();
+  } catch (error) {
+    console.warn('[profilePhotoStore] Failed to persist profile avatar:', error);
+    throw error;
   }
 }
 

@@ -1,35 +1,23 @@
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { getStorageItem, setStorageItem } from '@/services/storage/appStorage';
 
 const ONBOARDING_COMPLETED_KEY = 'plantcare.onboarding.completed';
 
 export async function hasCompletedOnboarding(): Promise<boolean> {
   try {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        return window.localStorage.getItem(ONBOARDING_COMPLETED_KEY) === 'true';
-      }
-      return false;
-    }
-
-    const value = await SecureStore.getItemAsync(ONBOARDING_COMPLETED_KEY);
+    const value = await getStorageItem(ONBOARDING_COMPLETED_KEY);
     return value === 'true';
-  } catch {
+  } catch (error) {
+    console.warn('[onboardingStorage] Failed to read onboarding state:', error);
     return false;
   }
 }
 
-export async function markOnboardingCompleted(): Promise<void> {
+export async function markOnboardingCompleted(): Promise<boolean> {
   try {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(ONBOARDING_COMPLETED_KEY, 'true');
-      }
-      return;
-    }
-
-    await SecureStore.setItemAsync(ONBOARDING_COMPLETED_KEY, 'true');
-  } catch {
-    // Ignore storage write errors and continue navigation.
+    await setStorageItem(ONBOARDING_COMPLETED_KEY, 'true');
+    return true;
+  } catch (error) {
+    console.warn('[onboardingStorage] Failed to persist onboarding state:', error);
+    return false;
   }
 }

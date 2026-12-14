@@ -1,9 +1,11 @@
 import {
   AndroidImportance,
   cancelScheduledNotificationAsync,
+  getExactAlarmPermissionsAsync,
   getNotificationChannelAsync,
   getPermissionsAsync,
   IosAuthorizationStatus,
+  requestExactAlarmPermissionsAsync,
   requestPermissionsAsync,
   SchedulableTriggerInputTypes,
   scheduleNotificationAsync,
@@ -23,6 +25,8 @@ import {
 const CARE_CHANNEL_ID = 'care-reminders';
 const CARE_CHANNEL_NAME = 'PlantCare — Cuidados';
 const CARE_CHANNEL_DESCRIPTION = 'Lembretes para cuidar das suas plantas.';
+
+let hasRequestedExactAlarmInSession = false;
 
 if (Platform.OS !== 'web') {
   setNotificationHandler({
@@ -90,6 +94,29 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   );
 }
 
+async function ensureAndroidExactAlarmPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+
+  try {
+    const current = await getExactAlarmPermissionsAsync();
+    if (current.granted) {
+      return true;
+    }
+
+    if (!current.canAskAgain || hasRequestedExactAlarmInSession) {
+      return false;
+    }
+
+    hasRequestedExactAlarmInSession = true;
+    const requested = await requestExactAlarmPermissionsAsync();
+    return requested.granted;
+  } catch {
+    return false;
+  }
+}
+
 function getIntervalDays(
   recurrence: RecurrenceType,
   customRecurrence: CustomRecurrenceConfig
@@ -113,11 +140,14 @@ function buildTrigger(params: {
   recurrence: RecurrenceType;
   customRecurrence: CustomRecurrenceConfig;
   useCustomChannel: boolean;
+  useExactAlarm: boolean;
 }): NotificationTriggerInput {
   const androidProps =
     Platform.OS === 'android'
       ? {
-          delivery: 'alarmClock' as const,
+          delivery: (params.useExactAlarm ? 'alarmClock' : 'bestEffort') as
+            | 'alarmClock'
+            | 'bestEffort',
           ...(params.useCustomChannel ? { channelId: CARE_CHANNEL_ID } : {}),
         }
       : {};
@@ -206,23 +236,44 @@ export async function scheduleReminderNotification(params: {
   }
 
   const useCustomChannel = await ensureAndroidChannel();
-  const { title, body } = buildReminderNotificationContent({
-    plantName: params.plantName,
-    careType: params.careType,
-  });
+  const useExactAlarm =
+    Platform.OS === 'android' && params.recurrence !== 'custom'
+      ? await ensureAndroidExactAlarmPermission()
+      : false;
+  const content = {
+    ...buildReminderNotificationContent({
+      plantName: params.plantName,
+      careType: params.careType,
+    }),
+    sound: 'default' as const,
+    threadIdentifier: CARE_CHANNEL_ID,
+  };
   const trigger = buildTrigger({
     ...params,
     useCustomChannel,
+    useExactAlarm,
   });
 
-  return scheduleNotificationAsync({
-    content: {
-      title,
-      body,
-      sound: 'default',
-    },
-    trigger,
-  });
+  try {
+    return await scheduleNotificationAsync({
+      content,
+      trigger,
+    });
+  } catch (error) {
+    if (!useExactAlarm) {
+      throw error;
+    }
+
+    const fallbackTrigger = buildTrigger({
+      ...params,
+      useCustomChannel,
+      useExactAlarm: false,
+    });
+    return scheduleNotificationAsync({
+      content,
+      trigger: fallbackTrigger,
+    });
+  }
 }
 
 export async function cancelReminderNotification(
