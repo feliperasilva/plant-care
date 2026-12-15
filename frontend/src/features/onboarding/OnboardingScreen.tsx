@@ -108,7 +108,10 @@ export function OnboardingScreen() {
     }
 
     setIsNavigating(true);
-    await markOnboardingCompleted();
+    const persisted = await markOnboardingCompleted();
+    if (!persisted) {
+      console.warn('[OnboardingScreen] Proceeding without persisted onboarding flag.');
+    }
     router.replace(destination);
   };
 

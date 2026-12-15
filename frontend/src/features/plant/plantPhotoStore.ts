@@ -1,6 +1,6 @@
-import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+
+import { getStorageItem, setStorageItem } from '@/services/storage/appStorage';
 
 const PLANT_PHOTOS_KEY = 'plantcare.plants.photos';
 
@@ -26,35 +26,13 @@ function getSnapshot(): PlantPhotoMap {
   return plantPhotos;
 }
 
-async function writeStorage(value: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(PLANT_PHOTOS_KEY, value);
-    }
-    return;
-  }
-
-  await SecureStore.setItemAsync(PLANT_PHOTOS_KEY, value);
-}
-
-async function readStorage(): Promise<string | null> {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage.getItem(PLANT_PHOTOS_KEY);
-    }
-    return null;
-  }
-
-  return SecureStore.getItemAsync(PLANT_PHOTOS_KEY);
-}
-
 export async function hydrateLocalPlantPhotos(): Promise<PlantPhotoMap> {
   if (hasHydrated) {
     return plantPhotos;
   }
 
   try {
-    const raw = await readStorage();
+    const raw = await getStorageItem(PLANT_PHOTOS_KEY);
     hasHydrated = true;
     if (raw) {
       const parsed = JSON.parse(raw) as unknown;
@@ -63,8 +41,9 @@ export async function hydrateLocalPlantPhotos(): Promise<PlantPhotoMap> {
         emitChange();
       }
     }
-  } catch {
+  } catch (error) {
     hasHydrated = true;
+    console.warn('[plantPhotoStore] Failed to hydrate plant photos:', error);
   }
 
   return plantPhotos;
@@ -77,14 +56,15 @@ export async function setLocalPlantPhoto(plantId: string, uri: string | null): P
   } else {
     delete next[plantId];
   }
-  plantPhotos = next;
-  hasHydrated = true;
-  emitChange();
 
   try {
-    await writeStorage(JSON.stringify(next));
-  } catch {
-    // Keep in-memory state if storage fails.
+    await setStorageItem(PLANT_PHOTOS_KEY, JSON.stringify(next));
+    plantPhotos = next;
+    hasHydrated = true;
+    emitChange();
+  } catch (error) {
+    console.warn('[plantPhotoStore] Failed to persist plant photos:', error);
+    throw error;
   }
 }
 

@@ -188,9 +188,23 @@ export function EditProfileScreen() {
         }),
       ]);
 
-      await setLocalProfileAvatarUri(avatarUri);
+      let avatarPersistFailed = false;
+      try {
+        await setLocalProfileAvatarUri(avatarUri);
+      } catch {
+        avatarPersistFailed = true;
+      }
+
       await refreshProfile();
-      showToast({ type: 'success', message: 'Perfil atualizado com sucesso.' });
+      showToast(
+        avatarPersistFailed
+          ? {
+              type: 'info',
+              message: 'Perfil atualizado, mas não foi possível salvar a foto localmente.',
+              durationMs: 4500,
+            }
+          : { type: 'success', message: 'Perfil atualizado com sucesso.' }
+      );
       handleBack();
     } catch (error) {
       const apiError = toApiError(error, 'Não foi possível atualizar o perfil.');

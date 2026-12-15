@@ -15,6 +15,9 @@
         "backgroundColor": "#E8F5EE",
         "foregroundImage": "./assets/images/brand/plantcare-adaptive-foreground.png"
       },
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "predictiveBackGestureEnabled": false,
       "package": "com.paulorc0.frontend"
     },
@@ -34,6 +37,29 @@
         }
       ],
       "expo-image",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permitir que o PlantCare acesse sua localização para exibir a previsão do tempo da sua região.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir que o PlantCare acesse suas fotos para adicionar imagens às suas plantas e ao seu perfil.",
+          "cameraPermission": "Permitir que o PlantCare acesse sua câmera para fotografar suas plantas e seu perfil.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2D6A4F",
+          "defaultChannel": "care-reminders"
+        }
+      ],
       [
         "expo-build-properties",
         {

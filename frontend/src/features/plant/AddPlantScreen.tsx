@@ -366,9 +366,22 @@ export function AddPlantScreen() {
           environment,
           notes: trimmedNotes.length > 0 ? trimmedNotes : null,
         });
-        await setLocalPlantPhoto(editingPlantId, photoUri);
+        let photoPersistFailed = false;
+        try {
+          await setLocalPlantPhoto(editingPlantId, photoUri);
+        } catch {
+          photoPersistFailed = true;
+        }
 
-        showToast({ type: 'success', message: 'Planta atualizada com sucesso.' });
+        showToast(
+          photoPersistFailed
+            ? {
+                type: 'info',
+                message: 'Planta atualizada, mas não foi possível salvar a foto localmente.',
+                durationMs: 4500,
+              }
+            : { type: 'success', message: 'Planta atualizada com sucesso.' }
+        );
         router.navigate({ pathname: '/plant-detail', params: { id: editingPlantId } });
       } else {
         const created = await createPlant({
@@ -378,9 +391,22 @@ export function AddPlantScreen() {
           environment,
           notes: trimmedNotes.length > 0 ? trimmedNotes : null,
         });
-        await setLocalPlantPhoto(created.id, photoUri);
+        let photoPersistFailed = false;
+        try {
+          await setLocalPlantPhoto(created.id, photoUri);
+        } catch {
+          photoPersistFailed = true;
+        }
 
-        showToast({ type: 'success', message: 'Planta cadastrada com sucesso.' });
+        showToast(
+          photoPersistFailed
+            ? {
+                type: 'info',
+                message: 'Planta cadastrada, mas não foi possível salvar a foto localmente.',
+                durationMs: 4500,
+              }
+            : { type: 'success', message: 'Planta cadastrada com sucesso.' }
+        );
         router.replace({ pathname: '/plant-detail', params: { id: created.id } });
       }
     } catch (error) {
