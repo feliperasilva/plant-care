@@ -34,18 +34,44 @@ services:
     networks:
       - plantcare_net
 
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: build
+    restart: "no"
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-plantcare}:${MYSQL_PASSWORD:-plantcare_dev_password}@mysql:3306/${MYSQL_DATABASE:-plant_care}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - plantcare_net
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: plantcare-backend
     restart: unless-stopped
+    deploy:
+      replicas: 2
     environment:
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      DATABASE_URL: mysql://${MYSQL_USER:-plantcare}:${MYSQL_PASSWORD:-plantcare_dev_password}@mysql:3306/${MYSQL_DATABASE:-plant_care}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change_me_dev_jwt_access_secret_min_32_chars}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
       UPLOADS_DIR: /app/uploads
     volumes:
       - backend_uploads:/app/uploads
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       mysql:
         condition: service_healthy
       redis:

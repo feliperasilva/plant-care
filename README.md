@@ -33,11 +33,15 @@ flowchart LR
     User["Usuário / Browser (HTTPS)"] --> RailwayEdge["Railway Edge Proxy (TLS + Redirect HTTP -> HTTPS)"]
     RailwayEdge --> Nginx["Nginx (Proxy Reverso - Porta Pública Única)"]
     Nginx -->|"/ (Web)"| Frontend["Frontend (Expo Web Server :8081)"]
-    Nginx -->|"/api/* (REST / Health / Docs)"| Backend["Backend (NestJS API :3000)"]
-    Backend --> MySQL[("MySQL 8.4 (Volume mysql_data)")]
-    Backend --> Redis[("Redis 7 (Volume redis_data)")]
-    Backend --> Uploads[("Volume backend_uploads")]
-    Prometheus["Prometheus (:9090)"] -->|"/api/metrics"| Backend
+    Nginx -->|"/api/* (Balanceado)"| Backend1["Backend Réplica 1 (NestJS :3000)"]
+    Nginx -->|"/api/* (Balanceado)"| Backend2["Backend Réplica 2 (NestJS :3000)"]
+    Backend1 --> MySQL[("MySQL 8.4 (Volume mysql_data)")]
+    Backend2 --> MySQL
+    Backend1 --> Redis[("Redis 7 (Volume redis_data)")]
+    Backend2 --> Redis
+    Backend1 --> Uploads[("Volume backend_uploads")]
+    Backend2 --> Uploads
+    Prometheus["Prometheus (:9090)"] -->|"/api/metrics"| Backend1
     Grafana["Grafana (:3001)"] --> Prometheus
 ```
 
@@ -99,19 +103,18 @@ Instale as ferramentas abaixo antes de executar o projeto localmente:
    cp frontend/.env.example frontend/.env
    ```
 
-3. **Suba todos os serviços em modo desenvolvimento:**
+3. **Suba toda a stack distribuída com um único comando** (inclui `mysql`, `redis`, execução automática das migrations via `migrate`, `backend` com **2 réplicas**, `frontend`, `nginx`, `prometheus` e `grafana`):
+   ```bash
+   docker compose up -d --build
+   ```
+   *(Ou, para incluir o `mailpit` e expor portas locais de debug com o override de desenvolvimento:)*
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
    ```
 
-4. **Aplique as migrations do banco (na primeira execução):**
+4. **Verifique se os containers (incluindo as 2 réplicas do backend) estão saudáveis (`healthy`):**
    ```bash
-   cd backend && npx prisma migrate deploy && cd ..
-   ```
-
-5. **Verifique se os containers estão saudáveis (`healthy`):**
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.dev.yml ps
+   docker compose ps
    ```
 
 **O que esperar e onde acessar:**
@@ -217,7 +220,48 @@ O pipeline está definido em [.github/workflows/ci-cd.yml](file:///wsl.localhost
 
 ---
 
-## 13. Monitoramento
+## 13. Como Provocar as Falhas e Tabela de Falhas (Sistemas Distribuídos)
+
+### Como provocar as falhas
+
+Com a stack rodando via `docker compose up -d --build`:
+
+1. Liste os containers em execução para identificar os nomes exatos das réplicas do `backend`:
+   ```bash
+   docker compose ps
+   ```
+2. Simule a queda de **uma réplica do backend** enquanto navega ou consulta `http://localhost/api/health`:
+   ```bash
+   docker stop <nome-da-replica-backend>
+   ```
+3. Simule a queda de **todas as réplicas do backend**:
+   ```bash
+   docker compose stop backend
+   # Para religar:
+   docker compose start backend
+   ```
+4. Simule a queda do **MySQL**, **Redis**, **Frontend** ou **Nginx**:
+   ```bash
+   docker compose stop mysql && docker compose start mysql
+   docker compose stop redis && docker compose start redis
+   docker compose stop frontend && docker compose start frontend
+   docker compose stop nginx && docker compose start nginx
+   ```
+
+### Tabela de falhas
+
+| Componente que cai | O usuário percebe? | Como o sistema reage | Dados perdidos | Como demonstramos |
+| :--- | :--- | :--- | :--- | :--- |
+| **Uma réplica do `backend`** | **Não** | O `nginx` encaminha as requisições para a outra réplica saudável (`proxy_next_upstream`); o Docker reinicia a réplica que caiu (`restart: unless-stopped`). | **Nenhum**, porque o backend é stateless (JWT + MySQL/Redis externos). | `docker stop <nome-da-replica>` enquanto alguém usa o app ou consulta `/api/health`. |
+| **Todas as réplicas do `backend`** | **Sim:** requisições à API falham (`502`/`503`) e o frontend exibe mensagem amigável. | O `frontend` e o `nginx` continuam no ar; as réplicas do backend reiniciam automaticamente. | **Nenhum** (dados no `mysql` e arquivos no volume `backend_uploads`). | `docker compose stop backend`, testar o app e depois `docker compose start backend`. |
+| **`frontend` (Expo Web)** | **Sim:** a interface web sai do ar (`502` no Nginx). | Ponto único de falha na camada web nesta arquitetura (declarado como limitação); `/api/*` continua respondendo. | **Nenhum** | `docker compose stop frontend` e explicar que múltiplas réplicas do frontend eliminariam esse ponto único. |
+| **`nginx` (Proxy Reverso)** | **Sim:** toda a aplicação fica inacessível externamente. | Ponto único de falha na borda nesta arquitetura (declarado como limitação); containers internos continuam saudáveis. | **Nenhum** | `docker compose stop nginx` e explicar como um Load Balancer gerenciado/DNS redundante eliminaria esse ponto único. |
+| **`mysql` (Banco de Dados)** | **Sim:** leituras e gravações falham; `/api/health` reporta `degraded` (`mysql: "down"`). | O backend responde erro controlado (HTTP 500/503) sem travar o processo e reconecta automaticamente quando o banco volta. | **Nenhum**, graças ao volume persistente `mysql_data`. | `docker compose stop mysql`, tentar uma operação, depois `docker compose start mysql` e mostrar os dados intactos. |
+| **`redis` (Cache)** | **Não** (degradação graciosa) | O `RedisCacheService` captura falhas de conexão, registra warning nos logs e retorna cache miss (`null`), mantendo o backend operacional e reconectando quando o Redis volta; `/api/health` reporta `degraded`. | **Nenhum** (apenas cache temporário; persistência AOF no volume `redis_data`). | `docker compose stop redis`, usar o app normalmente e mostrar os logs + retorno automático com `docker compose start redis`. |
+
+---
+
+## 14. Monitoramento
 
 - **O que é coletado:** o backend expõe métricas no formato Prometheus em `GET /api/metrics` (via `prom-client`), incluindo métricas padrão de runtime Node.js (CPU, memória, event loop) e métricas HTTP/aplicação.
 - **Armazenamento e Visualização:**
@@ -227,7 +271,7 @@ O pipeline está definido em [.github/workflows/ci-cd.yml](file:///wsl.localhost
 
 ---
 
-## 14. Decisões Técnicas
+## 15. Decisões Técnicas
 
 - **Imagens Alpine enxutas e versões fixadas (`node:24-alpine3.21`, `nginxinc/nginx-unprivileged:1.27-alpine`, `mysql:8.4`, `redis:7-alpine`):** reduzem superfície de ataque, evitam quebras por atualização automática (`latest`) e mantêm builds multi-stage leves com usuário não-root.
 - **Compose único na raiz dividido em `base` + `dev` + `prod`:** permite que `nginx` atue como proxy reverso na mesma rede de `frontend` e `backend` sem duplicar definições comuns entre ambientes.
@@ -236,7 +280,7 @@ O pipeline está definido em [.github/workflows/ci-cd.yml](file:///wsl.localhost
 
 ---
 
-## 15. Problemas Encontrados e Soluções
+## 16. Problemas Encontrados e Soluções
 
 1. **`frontend/.env` versionado no Git:**
    - *Problema:* `frontend/.gitignore` ignorava apenas `.env*.local`, fazendo com que `frontend/.env` fosse rastreado no repositório.
@@ -260,7 +304,7 @@ O pipeline está definido em [.github/workflows/ci-cd.yml](file:///wsl.localhost
 
 ---
 
-## 16. Custos e Limpeza
+## 17. Custos e Limpeza
 
 - **O que consome recursos na nuvem (Railway):**
   - Os serviços ativos em execução contínua (`nginx`, `frontend`, `backend`, `mysql`, `redis`), os volumes persistentes (`MySQL` e `/app/uploads`) e eventual tráfego de saída público (`egress`, caso o Public Networking do MySQL seja mantido ativo).
@@ -276,7 +320,7 @@ O pipeline está definido em [.github/workflows/ci-cd.yml](file:///wsl.localhost
 
 ---
 
-## 17. Contribuição de Cada Integrante
+## 18. Contribuição de Cada Integrante
 
 - **Felipe Romero (`@feliperasilva`):** arquitetura e implementação completa do backend em NestJS (módulos de autenticação, plantas, cuidados, evolução, clima, floriculturas, saúde e métricas), criação dos Dockerfiles (`backend`, `frontend`, `nginx`), configuração do Docker Compose (`dev` e `prod`), pipeline completo no GitHub Actions (testes, E2E, GHCR, deploy e smoke test), configuração no Railway e documentação.
 - **Paulo Ricardo (`@PauloRC0`):** design system do frontend (`tokens` e componentes base de UI), implementação das telas responsivas de login/autenticação e dashboard Home, configuração de build EAS e revisões/merges de Pull Requests.
