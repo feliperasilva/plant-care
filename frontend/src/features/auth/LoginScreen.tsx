@@ -112,7 +112,7 @@ export function LoginScreen() {
             <View style={[styles.accentDivider, { marginBottom: space(20, 14) }]} />
 
             <Typography style={styles.title} variant="title">
-              Bem-vindo de Volta!
+              Bem-vindo de Volta! pt 2
             </Typography>
             <Typography
               color="textSecondary"
