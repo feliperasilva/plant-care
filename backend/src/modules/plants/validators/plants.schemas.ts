@@ -124,7 +124,27 @@ export const identifyPlantSchema = z.object({
   lang: z.string().trim().min(2).max(10).optional(),
 });
 
+export const careRecommendationQuerySchema = z
+  .object({
+    species: z.string().trim().min(1).max(150).optional(),
+    popularName: z.string().trim().min(1).max(150).optional(),
+    genus: z.string().trim().min(1).max(120).optional(),
+    family: z.string().trim().min(1).max(120).optional(),
+    lang: z.string().trim().min(2).max(10).optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.species || data.popularName || data.genus || data.family),
+    {
+      message:
+        'At least one of species, popularName, genus, or family must be provided',
+    },
+  );
+
 export type CreatePlantInput = z.infer<typeof createPlantSchema>;
 export type UpdatePlantInput = z.infer<typeof updatePlantSchema>;
 export type ListPlantsQuery = z.infer<typeof listPlantsQuerySchema>;
 export type IdentifyPlantInput = z.infer<typeof identifyPlantSchema>;
+export type CareRecommendationQuery = z.infer<
+  typeof careRecommendationQuerySchema
+>;

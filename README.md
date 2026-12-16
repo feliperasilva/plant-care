@@ -103,16 +103,16 @@ Instale as ferramentas abaixo antes de executar o projeto localmente:
    cp frontend/.env.example frontend/.env
    ```
 
-3. **Suba toda a stack distribuída com um único comando** (inclui `mysql`, `redis`, execução automática das migrations via `migrate`, `backend` com **2 réplicas**, `frontend`, `nginx`, `prometheus` e `grafana`):
+3. **Suba toda a stack com um único comando** (inclui `mysql`, `redis`, execução automática das migrations via `migrate`, `backend` escalável com `--scale backend=2`, `frontend`, `nginx`, `prometheus` e `grafana`):
    ```bash
    docker compose up -d --build
    ```
-   *(Ou, para incluir o `mailpit` e expor portas locais de debug com o override de desenvolvimento:)*
+   *(Para subir com 2 réplicas do backend: `docker compose up -d --build --scale backend=2`. Para incluir o `mailpit` e expor portas locais de debug com o override de desenvolvimento:)*
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
    ```
 
-4. **Verifique se os containers (incluindo as 2 réplicas do backend) estão saudáveis (`healthy`):**
+4. **Verifique se os containers estão saudáveis (`healthy`):**
    ```bash
    docker compose ps
    ```

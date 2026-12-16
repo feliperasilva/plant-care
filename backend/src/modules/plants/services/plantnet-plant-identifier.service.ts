@@ -164,8 +164,9 @@ export class PlantNetPlantIdentifierService implements PlantIdentifierPort {
       family: best.family,
       genus: best.genus,
       score: best.score,
-      // Pl@ntNet v2 returns taxonomic data only; care instructions are not provided.
+      // Pl@ntNet v2 returns taxonomic data only; care instructions are enriched downstream.
       careGuidance: null,
+      careRecommendation: null,
       alternatives: rest.slice(0, MAX_ALTERNATIVES),
     };
   }
@@ -222,6 +223,7 @@ export class PlantNetPlantIdentifierService implements PlantIdentifierPort {
       genus: null,
       score: null,
       careGuidance: null,
+      careRecommendation: null,
       alternatives: [],
     };
   }

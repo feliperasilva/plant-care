@@ -1,4 +1,5 @@
 import type { UploadedImageFile } from '../../../infrastructure/storage/image-upload.validator';
+import type { PlantCareRecommendation } from './plant-care-advisor.port';
 
 export const PLANT_IDENTIFIER_PORT = Symbol('PLANT_IDENTIFIER_PORT');
 
@@ -31,6 +32,7 @@ export interface PlantIdentificationResult {
   genus: string | null;
   score: number | null;
   careGuidance: string | null;
+  careRecommendation: PlantCareRecommendation | null;
   alternatives: PlantIdentificationCandidate[];
 }
 
