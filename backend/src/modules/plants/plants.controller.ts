@@ -41,6 +41,8 @@ import {
 } from './dto/plants-swagger.dto';
 import { PlantsService } from './services/plants.service';
 import {
+  type CareRecommendationQuery,
+  careRecommendationQuerySchema,
   type CreatePlantInput,
   createPlantSchema,
   type IdentifyPlantInput,
@@ -132,6 +134,40 @@ export class PlantsController {
     @Query(new ZodValidationPipe(listPlantsQuerySchema)) query: ListPlantsQuery,
   ) {
     return this.plantsService.findAll(user.accountId, query);
+  }
+
+  @Get('care-recommendations')
+  @ApiOperation({
+    summary:
+      'Get plant care recommendations by species, popular name, genus, or family',
+  })
+  @ApiQuery({ name: 'species', required: false, example: 'Monstera deliciosa' })
+  @ApiQuery({ name: 'popularName', required: false, example: 'Costela-de-adão' })
+  @ApiQuery({ name: 'genus', required: false, example: 'Monstera' })
+  @ApiQuery({ name: 'family', required: false, example: 'Araceae' })
+  @ApiQuery({ name: 'lang', required: false, example: 'pt' })
+  getCareRecommendations(
+    @Query(new ZodValidationPipe(careRecommendationQuerySchema))
+    query: CareRecommendationQuery,
+  ) {
+    return this.plantsService.getCareRecommendation(query);
+  }
+
+  @Get(':id/care-recommendations')
+  @ApiOperation({
+    summary: 'Get care recommendations for a specific owned plant',
+  })
+  @ApiQuery({ name: 'lang', required: false, example: 'pt' })
+  getOwnedPlantCareRecommendations(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('lang') lang?: string,
+  ) {
+    return this.plantsService.getOwnedPlantCareRecommendation(
+      user.accountId,
+      id,
+      lang,
+    );
   }
 
   @Get(':id')

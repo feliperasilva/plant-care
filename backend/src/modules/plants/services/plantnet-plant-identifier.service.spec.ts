@@ -110,6 +110,7 @@ describe('PlantNetPlantIdentifierService', () => {
       genus: 'Monstera',
       score: 0.9123,
       careGuidance: null,
+      careRecommendation: null,
       alternatives: [
         {
           popularName: 'Guaimbê',
@@ -152,6 +153,7 @@ describe('PlantNetPlantIdentifierService', () => {
       genus: null,
       score: null,
       careGuidance: null,
+      careRecommendation: null,
       alternatives: [],
     });
   });

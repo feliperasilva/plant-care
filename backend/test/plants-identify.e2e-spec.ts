@@ -41,6 +41,7 @@ describe('Plants Identification (e2e)', () => {
       genus: 'Monstera',
       score: 0.94,
       careGuidance: null,
+      careRecommendation: null,
       alternatives: [],
     }),
   };
@@ -126,7 +127,12 @@ describe('Plants Identification (e2e)', () => {
       identified: true,
       popularName: 'Costela-de-adão',
       scientificName: 'Monstera deliciosa',
-      careGuidance: null,
+      careGuidance: expect.any(String),
+      careRecommendation: expect.objectContaining({
+        source: 'catalog',
+        matchLevel: 'SPECIES',
+        recommendedEnvironment: 'INDOOR',
+      }),
     });
 
     await request(app.getHttpServer())
@@ -174,5 +180,33 @@ describe('Plants Identification (e2e)', () => {
       name: 'Costela-de-adão da Sala',
       species: 'Monstera deliciosa',
     });
+
+    const ownedCareRes = await request(app.getHttpServer())
+      .get(`/api/plants/${plantId}/care-recommendations`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    expect(ownedCareRes.body).toMatchObject({
+      source: 'catalog',
+      matchLevel: 'SPECIES',
+      watering: { intervalDays: 7 },
+    });
+
+    const queryCareRes = await request(app.getHttpServer())
+      .get('/api/plants/care-recommendations')
+      .query({ family: 'Cactaceae' })
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    expect(queryCareRes.body).toMatchObject({
+      source: 'taxonomy_fallback',
+      matchLevel: 'FAMILY',
+      rainSensitive: true,
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/plants/care-recommendations')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(400);
   });
 });

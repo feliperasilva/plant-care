@@ -2,6 +2,11 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PlantEnvironment } from '@prisma/client';
 import { CachePort } from '../../../common/contracts/cache.port';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import type {
+  PlantCareAdvisorPort,
+  PlantCareRecommendation,
+} from '../contracts/plant-care-advisor.port';
+import type { PlantIdentifierPort } from '../contracts/plant-identifier.port';
 import { DefaultPlantHealthEvaluatorService } from './default-plant-health-evaluator.service';
 import { PlantsService } from './plants.service';
 
@@ -108,5 +113,137 @@ describe('PlantsService', () => {
 
     expect(result.items).toEqual([]);
     expect(result.meta.total).toBe(0);
+  });
+
+  it('enriches plant identification with careRecommendation and careGuidance', async () => {
+    const { prisma, service: baseService } = createMocks();
+    const cache: CachePort = {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+    };
+    const recommendation: PlantCareRecommendation = {
+      source: 'catalog',
+      matchLevel: 'SPECIES',
+      watering: { intervalDays: 7, summary: 'Regar a cada 7 dias.' },
+      light: { level: 'INDIRECT_BRIGHT', summary: 'Luz indireta.' },
+      recommendedEnvironment: 'INDOOR',
+      fertilizing: { intervalDays: 30, summary: 'Adubo mensal.' },
+      pruning: { summary: 'Podar folhas secas.' },
+      rainSensitive: false,
+      warnings: [],
+      summary: 'Costela-de-Adão: rega a cada 7 dias.',
+    };
+
+    const identifier: PlantIdentifierPort = {
+      identify: jest.fn().mockResolvedValue({
+        provider: 'plantnet',
+        identified: true,
+        popularName: 'Costela-de-adão',
+        commonNames: ['Costela-de-adão'],
+        scientificName: 'Monstera deliciosa',
+        scientificNameWithAuthor: 'Monstera deliciosa Liebm.',
+        family: 'Araceae',
+        genus: 'Monstera',
+        score: 0.94,
+        careGuidance: null,
+        careRecommendation: null,
+        alternatives: [],
+      }),
+    };
+
+    const recommendMock = jest.fn().mockResolvedValue(recommendation);
+    const advisor: PlantCareAdvisorPort = {
+      recommend: recommendMock,
+    };
+
+    const service = new PlantsService(
+      prisma,
+      cache,
+      new DefaultPlantHealthEvaluatorService(),
+      identifier,
+      advisor,
+    );
+
+    const result = await service.identifyPlantFromImage(
+      {
+        fieldname: 'photo',
+        originalname: 'plant.jpg',
+        encoding: '7bit',
+        mimetype: 'image/jpeg',
+        buffer: Buffer.from([0xff, 0xd8, 0xff]),
+        size: 3,
+      },
+      { organ: 'leaf', lang: 'pt' },
+    );
+
+    expect(recommendMock).toHaveBeenCalledWith({
+      scientificName: 'Monstera deliciosa',
+      popularName: 'Costela-de-adão',
+      genus: 'Monstera',
+      family: 'Araceae',
+      lang: 'pt',
+    });
+    expect(result.careGuidance).toBe(recommendation.summary);
+    expect(result.careRecommendation).toEqual(recommendation);
+    expect(baseService).toBeDefined();
+  });
+
+  it('returns care recommendations for an owned plant using its species and name', async () => {
+    const { prisma } = createMocks();
+    const cache: CachePort = {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+    };
+    const recommendMock = jest.fn().mockResolvedValue({
+      source: 'catalog',
+      matchLevel: 'SPECIES',
+      watering: { intervalDays: 14, summary: 'Regar a cada 14 dias.' },
+      light: { level: 'LOW_LIGHT', summary: 'Meia-sombra.' },
+      recommendedEnvironment: 'INDOOR',
+      fertilizing: { intervalDays: 60, summary: 'Adubo bimestral.' },
+      pruning: { summary: 'Remover hastes secas.' },
+      rainSensitive: true,
+      warnings: ['Evite encharcamento.'],
+      summary: 'Zamioculca: rega a cada 14 dias.',
+    });
+    const advisor: PlantCareAdvisorPort = {
+      recommend: recommendMock,
+    };
+
+    (prisma.plant.findUnique as jest.Mock).mockResolvedValue({
+      id: 'plant-1',
+      ownerAccountId: 'acc-1',
+      name: 'Minha Zamioculca',
+      species: 'Zamioculcas zamiifolia',
+      photoUrl: null,
+      location: null,
+      environment: PlantEnvironment.INDOOR,
+      notes: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const service = new PlantsService(
+      prisma,
+      cache,
+      new DefaultPlantHealthEvaluatorService(),
+      undefined,
+      advisor,
+    );
+
+    const result = await service.getOwnedPlantCareRecommendation(
+      'acc-1',
+      'plant-1',
+      'pt',
+    );
+
+    expect(recommendMock).toHaveBeenCalledWith({
+      scientificName: 'Zamioculcas zamiifolia',
+      popularName: 'Minha Zamioculca',
+      lang: 'pt',
+    });
+    expect(result.watering.intervalDays).toBe(14);
   });
 });

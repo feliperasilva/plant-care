@@ -15,6 +15,11 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import type { UploadedImageFile } from '../../../infrastructure/storage/image-upload.validator';
 import { assertResourceOwnership } from '../../auth/guards/roles.guard';
 import {
+  PLANT_CARE_ADVISOR_PORT,
+  type PlantCareAdvisorPort,
+  type PlantCareRecommendation,
+} from '../contracts/plant-care-advisor.port';
+import {
   PLANT_HEALTH_EVALUATOR_PORT,
   type PlantHealthEvaluatorPort,
   PlantHealthStatus,
@@ -25,6 +30,7 @@ import {
   type PlantIdentifierPort,
 } from '../contracts/plant-identifier.port';
 import {
+  type CareRecommendationQuery,
   CreatePlantInput,
   IdentifyPlantInput,
   ListPlantsQuery,
@@ -73,6 +79,9 @@ export class PlantsService {
     @Optional()
     @Inject(PLANT_IDENTIFIER_PORT)
     private readonly plantIdentifier?: PlantIdentifierPort,
+    @Optional()
+    @Inject(PLANT_CARE_ADVISOR_PORT)
+    private readonly careAdvisor?: PlantCareAdvisorPort,
   ) {}
 
   async create(
@@ -150,10 +159,65 @@ export class PlantsService {
       );
     }
 
-    return this.plantIdentifier.identify({
+    const result = await this.plantIdentifier.identify({
       image: file,
       organ: input?.organ ?? 'auto',
       lang: input?.lang,
+    });
+
+    if (!result.identified || !this.careAdvisor) {
+      return result;
+    }
+
+    const careRecommendation = await this.careAdvisor.recommend({
+      scientificName: result.scientificName,
+      popularName: result.popularName ?? result.commonNames[0] ?? null,
+      genus: result.genus,
+      family: result.family,
+      lang: input?.lang,
+    });
+
+    return {
+      ...result,
+      careGuidance: careRecommendation.summary,
+      careRecommendation,
+    };
+  }
+
+  async getCareRecommendation(
+    query: CareRecommendationQuery,
+  ): Promise<PlantCareRecommendation> {
+    if (!this.careAdvisor) {
+      throw new ServiceUnavailableException(
+        'Plant care recommendation service is not configured',
+      );
+    }
+
+    return this.careAdvisor.recommend({
+      scientificName: query.species,
+      popularName: query.popularName,
+      genus: query.genus,
+      family: query.family,
+      lang: query.lang,
+    });
+  }
+
+  async getOwnedPlantCareRecommendation(
+    ownerAccountId: string,
+    plantId: string,
+    lang?: string,
+  ): Promise<PlantCareRecommendation> {
+    if (!this.careAdvisor) {
+      throw new ServiceUnavailableException(
+        'Plant care recommendation service is not configured',
+      );
+    }
+
+    const plant = await this.findOwnedPlantOrThrow(ownerAccountId, plantId);
+    return this.careAdvisor.recommend({
+      scientificName: plant.species,
+      popularName: plant.name,
+      lang,
     });
   }
 
