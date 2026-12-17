@@ -23,6 +23,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-PlantCare <no-reply@plantcare.local>}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL is required in production}
       PLANTNET_API_KEY: ${PLANTNET_API_KEY:-}
 

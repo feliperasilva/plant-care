@@ -6,6 +6,10 @@ import {
   VerificationEmailPayload,
 } from '../../common/contracts/email-sender.port';
 import { loadMailConfig, MailConfig } from '../../config/mail.config';
+import {
+  buildFloristVerificationEmail,
+  buildPasswordResetEmail,
+} from './mail-templates.util';
 
 /**
  * SMTP transactional email sender backed by Nodemailer.
@@ -22,6 +26,9 @@ export class SmtpEmailSenderService implements EmailSenderPort {
       host: this.config.host,
       port: this.config.port,
       secure: this.config.secure,
+      connectionTimeout: 5_000,
+      greetingTimeout: 5_000,
+      socketTimeout: this.config.timeoutMs,
       auth:
         this.config.user && this.config.pass
           ? { user: this.config.user, pass: this.config.pass }
@@ -32,20 +39,17 @@ export class SmtpEmailSenderService implements EmailSenderPort {
   async sendFloristVerificationEmail(
     payload: VerificationEmailPayload,
   ): Promise<void> {
-    const verificationUrl = `${this.config.appBaseUrl}/auth/email/verify?token=${encodeURIComponent(payload.token)}`;
+    const content = buildFloristVerificationEmail(
+      payload,
+      this.config.appBaseUrl,
+    );
 
     await this.transporter.sendMail({
       from: this.config.from,
       to: payload.to,
-      subject: 'PlantCare - Confirm your florist account email',
-      text: [
-        `Hello ${payload.recipientName},`,
-        '',
-        'Please confirm your florist access email to activate your account.',
-        `Verification link: ${verificationUrl}`,
-        `Or use token: ${payload.token}`,
-      ].join('\n'),
-      html: `<p>Hello ${payload.recipientName},</p><p>Please confirm your florist access email to activate your account.</p><p><a href="${verificationUrl}">Confirm email</a></p><p>Token: <code>${payload.token}</code></p>`,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
     });
 
     this.logger.log('Florist verification email dispatched via SMTP');
@@ -54,19 +58,14 @@ export class SmtpEmailSenderService implements EmailSenderPort {
   async sendPasswordResetEmail(
     payload: PasswordResetEmailPayload,
   ): Promise<void> {
-    const resetUrl = `${this.config.appBaseUrl}/auth/password/reset?token=${encodeURIComponent(payload.token)}`;
+    const content = buildPasswordResetEmail(payload, this.config.appBaseUrl);
 
     await this.transporter.sendMail({
       from: this.config.from,
       to: payload.to,
-      subject: 'PlantCare - Password reset request',
-      text: [
-        'We received a request to reset your PlantCare password.',
-        `Reset link: ${resetUrl}`,
-        `Or use token: ${payload.token}`,
-        'If you did not request this, you can safely ignore this email.',
-      ].join('\n'),
-      html: `<p>We received a request to reset your PlantCare password.</p><p><a href="${resetUrl}">Reset password</a></p><p>Token: <code>${payload.token}</code></p><p>If you did not request this, you can safely ignore this email.</p>`,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
     });
 
     this.logger.log('Password reset email dispatched via SMTP');
