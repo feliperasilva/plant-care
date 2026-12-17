@@ -564,6 +564,13 @@ export function AddPlantScreen() {
                   </Pressable>
                 </View>
 
+                <Typography
+                  color="textMuted"
+                  style={{ fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 8 }}
+                  variant="caption">
+                  Formatos aceitos: JPG e PNG (máx. 10 MB).
+                </Typography>
+
                 {photoUri ? (
                   <Pressable
                     accessibilityLabel="Identificar planta pela foto"

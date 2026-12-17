@@ -12,10 +12,18 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://nginx-production-a88abef9.up.railway.app/api",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "493123854531-80pc25mq4pguheqj6psusdkf3tlrv6o5.apps.googleusercontent.com"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://nginx-production-a88abef9.up.railway.app/api",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "493123854531-80pc25mq4pguheqj6psusdkf3tlrv6o5.apps.googleusercontent.com"
+      }
     }
   },
   "submit": {

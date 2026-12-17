@@ -258,6 +258,12 @@ export function RegisterScreen() {
                 textContentType="newPassword"
                 value={password}
               />
+              <Typography
+                color="textMuted"
+                style={{ fontSize: 12, lineHeight: 17, marginTop: -4, paddingHorizontal: 4 }}
+                variant="caption">
+                Mínimo de 8 caracteres, com letra maiúscula, número e caractere especial (ex.: !@#$%).
+              </Typography>
               <LoginTextField
                 ref={confirmationInputRef}
                 accessibilityLabel="Confirmar senha"
