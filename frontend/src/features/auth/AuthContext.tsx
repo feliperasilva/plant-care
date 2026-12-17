@@ -12,7 +12,9 @@ import {
 import { setUnauthorizedHandler } from '@/services/api/client';
 import {
   type AuthProfileResponse,
+  type AuthTokensResponse,
   getProfileRequest,
+  googleLoginRequest,
   loginRequest,
   logoutRequest,
   registerClientRequest,
@@ -37,11 +39,17 @@ interface RegisterClientParams {
   confirmPassword: string;
 }
 
+interface GoogleLoginParams {
+  idToken: string;
+  rememberMe?: boolean;
+}
+
 interface AuthContextValue {
   user: AuthProfileResponse | null;
   isAuthenticated: boolean;
   isRestoring: boolean;
   login: (params: LoginParams) => Promise<void>;
+  loginWithGoogle: (params: GoogleLoginParams) => Promise<void>;
   registerClient: (params: RegisterClientParams) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<AuthProfileResponse | null>;
@@ -111,33 +119,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async ({ email, password, rememberMe }: LoginParams) => {
-    const tokens = await loginRequest({ email, password });
-    await saveTokens(
-      { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken },
-      { persist: rememberMe },
-    );
-
-    try {
-      const profile = await getProfileRequest();
-      setUser(profile);
-    } catch {
-      setUser(null);
-    }
-    setIsAuthenticated(true);
-  }, []);
-
-  const registerClient = useCallback(
-    async ({ name, email, password, confirmPassword }: RegisterClientParams) => {
-      const tokens = await registerClientRequest({
-        name,
-        email,
-        password,
-        confirmPassword,
-      });
+  const applyAuthenticatedSession = useCallback(
+    async (tokens: AuthTokensResponse, rememberMe: boolean) => {
       await saveTokens(
         { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken },
-        { persist: true },
+        { persist: rememberMe },
       );
 
       try {
@@ -149,6 +135,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAuthenticated(true);
     },
     [],
+  );
+
+  const login = useCallback(
+    async ({ email, password, rememberMe }: LoginParams) => {
+      const tokens = await loginRequest({ email, password });
+      await applyAuthenticatedSession(tokens, rememberMe);
+    },
+    [applyAuthenticatedSession],
+  );
+
+  const loginWithGoogle = useCallback(
+    async ({ idToken, rememberMe = true }: GoogleLoginParams) => {
+      const tokens = await googleLoginRequest(idToken);
+      await applyAuthenticatedSession(tokens, rememberMe);
+    },
+    [applyAuthenticatedSession],
+  );
+
+  const registerClient = useCallback(
+    async ({ name, email, password, confirmPassword }: RegisterClientParams) => {
+      const tokens = await registerClientRequest({
+        name,
+        email,
+        password,
+        confirmPassword,
+      });
+      await applyAuthenticatedSession(tokens, true);
+    },
+    [applyAuthenticatedSession],
   );
 
   const logout = useCallback(async () => {
@@ -166,11 +181,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated,
       isRestoring,
       login,
+      loginWithGoogle,
       registerClient,
       logout,
       refreshProfile,
     }),
-    [user, isAuthenticated, isRestoring, login, registerClient, logout, refreshProfile],
+    [
+      user,
+      isAuthenticated,
+      isRestoring,
+      login,
+      loginWithGoogle,
+      registerClient,
+      logout,
+      refreshProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
