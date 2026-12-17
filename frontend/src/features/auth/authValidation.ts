@@ -138,10 +138,14 @@ export function validateRegisterForm(params: {
 
   if (!params.password) {
     fieldErrors.password = `Crie uma senha com pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
-  } else if (params.password.length < MIN_PASSWORD_LENGTH) {
-    fieldErrors.password = `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
-  } else if (!/[A-Za-z]/.test(params.password) || !/\d/.test(params.password)) {
-    fieldErrors.password = 'Inclua pelo menos uma letra e um número na senha.';
+  } else if (
+    params.password.length < MIN_PASSWORD_LENGTH ||
+    !/[A-Z]/.test(params.password) ||
+    !/\d/.test(params.password) ||
+    !/[^A-Za-z0-9]/.test(params.password)
+  ) {
+    fieldErrors.password =
+      'Use pelo menos 8 caracteres, com letra maiúscula, número e caractere especial.';
   }
 
   if (!params.confirmPassword) {

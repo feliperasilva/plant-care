@@ -316,6 +316,13 @@ export function EditProfileScreen() {
                 </Pressable>
               </View>
 
+              <Typography
+                color="textMuted"
+                style={{ fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 6 }}
+                variant="caption">
+                Formatos aceitos: JPG, PNG e WEBP (máx. 10 MB).
+              </Typography>
+
               {avatarUri ? (
                 <Pressable
                   accessibilityRole="button"

@@ -448,6 +448,13 @@ export function AddEvolutionEntryScreen() {
                     <Typography style={styles.addPhotoButtonText}>Galeria</Typography>
                   </Pressable>
                 </View>
+
+                <Typography
+                  color="textMuted"
+                  style={{ fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 8 }}
+                  variant="caption">
+                  Formatos aceitos: JPG, PNG e WEBP (máx. 10 MB).
+                </Typography>
               </View>
             </View>
 
