@@ -13,6 +13,16 @@ export interface RegisterFieldErrors {
   confirmPassword?: string;
 }
 
+export interface ForgotPasswordFieldErrors {
+  email?: string;
+}
+
+export interface ResetPasswordFieldErrors {
+  token?: string;
+  newPassword?: string;
+  confirmNewPassword?: string;
+}
+
 export interface ValidationResult<TFieldErrors> {
   isValid: boolean;
   fieldErrors: TFieldErrors;
@@ -44,6 +54,61 @@ export function validateLoginForm(
 
   return {
     isValid: firstError === null,
+    fieldErrors,
+    summaryMessage,
+  };
+}
+
+export function validateForgotPasswordForm(
+  email: string
+): ValidationResult<ForgotPasswordFieldErrors> {
+  const fieldErrors: ForgotPasswordFieldErrors = {};
+  const normalizedEmail = email.trim();
+
+  if (!normalizedEmail) {
+    fieldErrors.email = 'Informe seu e-mail para recuperar a senha.';
+  } else if (!EMAIL_REGEX.test(normalizedEmail)) {
+    fieldErrors.email = 'Digite um e-mail válido, como nome@exemplo.com.';
+  }
+
+  const summaryMessage = fieldErrors.email ?? null;
+  return {
+    isValid: summaryMessage === null,
+    fieldErrors,
+    summaryMessage,
+  };
+}
+
+export function validateResetPasswordForm(params: {
+  token: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}): ValidationResult<ResetPasswordFieldErrors> {
+  const fieldErrors: ResetPasswordFieldErrors = {};
+
+  if (!params.token.trim()) {
+    fieldErrors.token = 'Informe o código de recuperação enviado por e-mail.';
+  }
+
+  if (!params.newPassword) {
+    fieldErrors.newPassword = `Crie uma senha com pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  } else if (params.newPassword.length < MIN_PASSWORD_LENGTH) {
+    fieldErrors.newPassword = `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  } else if (!/[A-Za-z]/.test(params.newPassword) || !/\d/.test(params.newPassword)) {
+    fieldErrors.newPassword = 'Inclua pelo menos uma letra e um número na senha.';
+  }
+
+  if (!params.confirmNewPassword) {
+    fieldErrors.confirmNewPassword = 'Confirme sua nova senha.';
+  } else if (params.newPassword !== params.confirmNewPassword) {
+    fieldErrors.confirmNewPassword = 'As senhas não coincidem.';
+  }
+
+  const summaryMessage =
+    fieldErrors.token ?? fieldErrors.newPassword ?? fieldErrors.confirmNewPassword ?? null;
+
+  return {
+    isValid: summaryMessage === null,
     fieldErrors,
     summaryMessage,
   };

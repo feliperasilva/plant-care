@@ -240,12 +240,11 @@ export function LoginScreen() {
               </View>
 
               <Pressable
-                accessibilityHint="A recuperação de senha ainda não está disponível."
+                accessibilityHint="Abrir tela para recuperar sua senha por e-mail."
                 accessibilityLabel="Esqueceu a senha?"
                 accessibilityRole="link"
-                accessibilityState={{ disabled: true }}
-                disabled
-                style={styles.inactiveLink}>
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                onPress={() => router.push('/forgot-password' as never)}>
                 <Typography style={styles.forgotPassword} variant="caption">
                   Esqueceu a senha?
                 </Typography>
