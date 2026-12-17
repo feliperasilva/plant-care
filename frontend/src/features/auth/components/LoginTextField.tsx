@@ -1,4 +1,4 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, useMemo, useState } from 'react';
 import type { ComponentProps, ComponentRef } from 'react';
 import { SymbolView } from 'expo-symbols';
 import {
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 type LoginTextFieldProps = Pick<
   TextInputProps,
@@ -55,6 +55,8 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
     },
     ref
   ) {
+    const { colors } = useAppTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
     const hasError = Boolean(error);
@@ -127,49 +129,50 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
   }
 );
 
-const styles = StyleSheet.create({
-  wrapper: {
-    width: '100%',
-  },
-  container: {
-    width: '100%',
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: colors.semantic.border,
-    borderRadius: radius.lg,
-    backgroundColor: colors.semantic.surfaceSecondary,
-  },
-  containerError: {
-    borderColor: colors.error[500],
-  },
-  errorText: {
-    marginTop: spacing.xs,
-    marginLeft: spacing.xs,
-    color: colors.error[700],
-    fontFamily: typography.fontFamily.medium,
-    fontSize: typography.fontSize.sm,
-    lineHeight: 16,
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 0,
-    color: colors.semantic.textSecondary,
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.base,
-    lineHeight: typography.fontSize.base * typography.lineHeight.normal,
-    letterSpacing: typography.letterSpacing.normal,
-    textAlignVertical: 'center',
-    includeFontPadding: false,
-  },
-  passwordVisibilityButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    wrapper: {
+      width: '100%',
+    },
+    container: {
+      width: '100%',
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 16,
+      borderWidth: 1,
+      borderColor: colors.semantic.border,
+      borderRadius: radius.lg,
+      backgroundColor: colors.semantic.surfaceSecondary,
+    },
+    containerError: {
+      borderColor: colors.error[500],
+    },
+    errorText: {
+      marginTop: spacing.xs,
+      marginLeft: spacing.xs,
+      color: colors.error[700],
+      fontFamily: typography.fontFamily.medium,
+      fontSize: typography.fontSize.sm,
+      lineHeight: 16,
+    },
+    input: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 0,
+      color: colors.semantic.textPrimary,
+      fontFamily: typography.fontFamily.regular,
+      fontSize: typography.fontSize.base,
+      lineHeight: typography.fontSize.base * typography.lineHeight.normal,
+      letterSpacing: typography.letterSpacing.normal,
+      textAlignVertical: 'center',
+      includeFontPadding: false,
+    },
+    passwordVisibilityButton: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

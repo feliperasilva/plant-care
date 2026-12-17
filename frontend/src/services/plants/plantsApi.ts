@@ -266,6 +266,45 @@ export interface PlantIdentificationCandidateDto {
   score: number | null;
 }
 
+export type CareRecommendationSource =
+  | 'catalog'
+  | 'cache'
+  | 'gemini'
+  | 'taxonomy_fallback'
+  | 'generic';
+
+export type CareMatchLevel = 'SPECIES' | 'GENUS' | 'FAMILY' | 'GENERIC';
+
+export type PlantLightLevel =
+  | 'FULL_SUN'
+  | 'PARTIAL_SHADE'
+  | 'INDIRECT_BRIGHT'
+  | 'LOW_LIGHT';
+
+export interface PlantCareRecommendationDto {
+  source: CareRecommendationSource;
+  matchLevel: CareMatchLevel;
+  watering: {
+    intervalDays: number;
+    summary: string;
+  };
+  light: {
+    level: PlantLightLevel;
+    summary: string;
+  };
+  recommendedEnvironment: PlantEnvironment;
+  fertilizing: {
+    intervalDays: number | null;
+    summary: string;
+  };
+  pruning: {
+    summary: string;
+  };
+  rainSensitive: boolean;
+  warnings: string[];
+  summary: string;
+}
+
 export interface PlantIdentificationResultDto {
   provider: 'plantnet';
   identified: boolean;
@@ -345,6 +384,26 @@ export async function identifyPlantFromPhoto(params: {
       );
     }
     throw apiError;
+  }
+}
+
+export async function getPlantCareRecommendations(
+  plantId: string,
+  lang?: string
+): Promise<PlantCareRecommendationDto> {
+  try {
+    const response = await apiClient.get<PlantCareRecommendationDto>(
+      `/plants/${plantId}/care-recommendations`,
+      {
+        params: lang ? { lang } : undefined,
+      }
+    );
+    return response.data;
+  } catch (error) {
+    throw toApiError(
+      error,
+      'Não foi possível carregar as recomendações de cuidado desta planta.'
+    );
   }
 }
 

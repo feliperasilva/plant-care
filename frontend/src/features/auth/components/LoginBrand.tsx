@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, typography } from '@/theme';
+import { type AppColors, typography, useAppTheme } from '@/theme';
 
 type LoginBrandProps = {
   scale?: number;
@@ -10,6 +11,8 @@ type LoginBrandProps = {
 };
 
 export function LoginBrand({ scale = 1, style }: LoginBrandProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const symbolHeight = Math.round(76 * scale);
   const symbolWidth = Math.round(symbolHeight * (232 / 304));
 
@@ -22,7 +25,11 @@ export function LoginBrand({ scale = 1, style }: LoginBrandProps) {
         accessibilityElementsHidden
         contentFit="contain"
         importantForAccessibility="no"
-        source={require('@/assets/images/brand/plantcare-symbol.png')}
+        source={
+          isDark
+            ? require('@/assets/images/brand/Símbolo de duas folhas.png')
+            : require('@/assets/images/brand/plantcare-symbol.png')
+        }
         style={{ width: symbolWidth, height: symbolHeight }}
       />
       <Typography
@@ -43,16 +50,17 @@ export function LoginBrand({ scale = 1, style }: LoginBrandProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    alignSelf: 'center',
-    alignItems: 'center',
-    marginBottom: 51,
-  },
-  name: {
-    color: colors.green[800],
-    fontFamily: typography.fontFamily.semibold,
-    letterSpacing: typography.letterSpacing.normal,
-    textAlign: 'center',
-  },
-});
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      alignSelf: 'center',
+      alignItems: 'center',
+      marginBottom: 51,
+    },
+    name: {
+      color: colors.green[800],
+      fontFamily: typography.fontFamily.semibold,
+      letterSpacing: typography.letterSpacing.normal,
+      textAlign: 'center',
+    },
+  });

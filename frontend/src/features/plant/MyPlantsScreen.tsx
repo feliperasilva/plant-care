@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -25,7 +25,7 @@ import {
   type PlantEnvironment,
   type PlantHealthFilter,
 } from '@/services/plants/plantsApi';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import { hydrateLocalPlantPhotos, useLocalPlantPhotos } from './plantPhotoStore';
 
@@ -42,6 +42,8 @@ const ENVIRONMENT_LABELS: Record<PlantEnvironment, string> = {
 };
 
 export function MyPlantsScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isAuthenticated, isRestoring } = useAuth();
@@ -357,7 +359,8 @@ export function MyPlantsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
@@ -444,7 +447,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -483,7 +486,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     alignItems: 'center',
     gap: 6,
   },
@@ -510,7 +513,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',

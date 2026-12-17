@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -5,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 import type { CareTaskDemo } from '../data/homeDemoData';
 
@@ -27,6 +28,8 @@ const taskIcons = {
 } as const;
 
 export function CareTaskCard({ task }: CareTaskCardProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
 
   const handlePress = () => {
@@ -81,7 +84,8 @@ export function CareTaskCard({ task }: CareTaskCardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) =>
+  StyleSheet.create({
   pressed: {
     opacity: 0.9,
   },
@@ -95,7 +99,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.semantic.border,
     borderRadius: radius.xl,
-    backgroundColor: colors.semantic.surface,
+    backgroundColor: isDark ? colors.semantic.surfaceSecondary : colors.semantic.surface,
   },
   photo: {
     width: 50,

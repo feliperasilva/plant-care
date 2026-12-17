@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { toApiError } from '@/services/api/errors';
-import { colors, spacing, typography } from '@/theme';
+import { type AppColors, spacing, typography, useAppTheme } from '@/theme';
 
 import { useAuth } from './AuthContext';
 import { type LoginFieldErrors, validateLoginForm } from './authValidation';
@@ -30,6 +30,8 @@ import { LoginTextField } from './components/LoginTextField';
 import { useGoogleSignIn } from './useGoogleSignIn';
 
 export function LoginScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const usableHeight = Math.max(0, height - insets.top - insets.bottom);
@@ -150,7 +152,7 @@ export function LoginScreen() {
             <View style={[styles.accentDivider, { marginBottom: space(20, 14) }]} />
 
             <Typography style={styles.title} variant="title">
-              Bem-vindo de Volta! Teste Apresentação
+              Bem-vindo de Volta!
             </Typography>
             <Typography
               color="textSecondary"
@@ -313,166 +315,167 @@ export function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.semantic.surface,
-  },
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-  content: {
-    width: '100%',
-    maxWidth: 342,
-  },
-  accentDivider: {
-    width: 32,
-    height: 3,
-    borderRadius: 999,
-    backgroundColor: colors.primary.accent,
-  },
-  title: {
-    color: colors.green[800],
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: typography.fontSize['2xl'],
-    lineHeight: 31.2,
-    letterSpacing: typography.letterSpacing.tight,
-  },
-  supportingText: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.md,
-    lineHeight: 21,
-    letterSpacing: typography.letterSpacing.normal,
-  },
-  optionsRow: {
-    minHeight: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    rowGap: spacing.xs,
-  },
-  rememberGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  checkboxButton: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkbox: {
-    width: 17,
-    height: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 4,
-  },
-  checkboxChecked: {
-    backgroundColor: colors.semantic.actionPrimary,
-  },
-  checkboxUnchecked: {
-    borderWidth: 1.5,
-    borderColor: colors.semantic.borderStrong,
-    backgroundColor: colors.semantic.surface,
-  },
-  checkboxCheckmark: {
-    color: colors.semantic.textInverse,
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: typography.fontSize.xs,
-    lineHeight: typography.fontSize.xs,
-    textAlign: 'center',
-  },
-  rememberLabel: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.sm,
-    lineHeight: 18,
-    letterSpacing: typography.letterSpacing.normal,
-  },
-  inactiveLink: {
-    minHeight: 20,
-    justifyContent: 'center',
-  },
-  forgotPassword: {
-    color: colors.semantic.actionPrimary,
-    fontFamily: typography.fontFamily.medium,
-    fontSize: typography.fontSize.sm,
-    lineHeight: 16.8,
-    letterSpacing: typography.letterSpacing.normal,
-  },
-  primaryButton: {
-    width: '100%',
-    minHeight: 52,
-    paddingHorizontal: 16,
-    paddingVertical: 0,
-    borderRadius: 14,
-  },
-  buttonLabel: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: typography.fontSize.md,
-    lineHeight: 16.8,
-    letterSpacing: typography.letterSpacing.normal,
-  },
-  divider: {
-    width: '82%',
-    maxWidth: 279,
-    height: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    gap: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.semantic.border,
-  },
-  dividerLabel: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.sm,
-    lineHeight: 18,
-    letterSpacing: typography.letterSpacing.normal,
-  },
-  googleButton: {
-    width: '100%',
-    minHeight: 52,
-    paddingHorizontal: 16,
-    paddingVertical: 0,
-    borderWidth: 1,
-    borderColor: colors.semantic.borderStrong,
-    borderRadius: 14,
-    opacity: 1,
-  },
-  googleIconSlot: {
-    width: 16,
-    height: 16,
-    marginRight: 2,
-  },
-  signUpLink: {
-    minHeight: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-  },
-  signUpText: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.sm,
-    lineHeight: 18,
-    letterSpacing: typography.letterSpacing.normal,
-    textAlign: 'center',
-  },
-  signUpAction: {
-    fontFamily: typography.fontFamily.regular,
-    letterSpacing: typography.letterSpacing.normal,
-  },
-});
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.semantic.surface,
+    },
+    keyboardAvoidingView: {
+      flex: 1,
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+    },
+    content: {
+      width: '100%',
+      maxWidth: 342,
+    },
+    accentDivider: {
+      width: 32,
+      height: 3,
+      borderRadius: 999,
+      backgroundColor: colors.primary.accent,
+    },
+    title: {
+      color: colors.green[800],
+      fontFamily: typography.fontFamily.semibold,
+      fontSize: typography.fontSize['2xl'],
+      lineHeight: 31.2,
+      letterSpacing: typography.letterSpacing.tight,
+    },
+    supportingText: {
+      fontFamily: typography.fontFamily.regular,
+      fontSize: typography.fontSize.md,
+      lineHeight: 21,
+      letterSpacing: typography.letterSpacing.normal,
+    },
+    optionsRow: {
+      minHeight: 20,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      rowGap: spacing.xs,
+    },
+    rememberGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    checkboxButton: {
+      width: 20,
+      height: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkbox: {
+      width: 17,
+      height: 17,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 4,
+    },
+    checkboxChecked: {
+      backgroundColor: colors.semantic.actionPrimary,
+    },
+    checkboxUnchecked: {
+      borderWidth: 1.5,
+      borderColor: colors.semantic.borderStrong,
+      backgroundColor: colors.semantic.surface,
+    },
+    checkboxCheckmark: {
+      color: colors.semantic.textInverse,
+      fontFamily: typography.fontFamily.semibold,
+      fontSize: typography.fontSize.xs,
+      lineHeight: typography.fontSize.xs,
+      textAlign: 'center',
+    },
+    rememberLabel: {
+      fontFamily: typography.fontFamily.regular,
+      fontSize: typography.fontSize.sm,
+      lineHeight: 18,
+      letterSpacing: typography.letterSpacing.normal,
+    },
+    inactiveLink: {
+      minHeight: 20,
+      justifyContent: 'center',
+    },
+    forgotPassword: {
+      color: colors.semantic.actionPrimary,
+      fontFamily: typography.fontFamily.medium,
+      fontSize: typography.fontSize.sm,
+      lineHeight: 16.8,
+      letterSpacing: typography.letterSpacing.normal,
+    },
+    primaryButton: {
+      width: '100%',
+      minHeight: 52,
+      paddingHorizontal: 16,
+      paddingVertical: 0,
+      borderRadius: 14,
+    },
+    buttonLabel: {
+      fontFamily: typography.fontFamily.semibold,
+      fontSize: typography.fontSize.md,
+      lineHeight: 16.8,
+      letterSpacing: typography.letterSpacing.normal,
+    },
+    divider: {
+      width: '82%',
+      maxWidth: 279,
+      height: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'center',
+      gap: 12,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.semantic.border,
+    },
+    dividerLabel: {
+      fontFamily: typography.fontFamily.regular,
+      fontSize: typography.fontSize.sm,
+      lineHeight: 18,
+      letterSpacing: typography.letterSpacing.normal,
+    },
+    googleButton: {
+      width: '100%',
+      minHeight: 52,
+      paddingHorizontal: 16,
+      paddingVertical: 0,
+      borderWidth: 1,
+      borderColor: colors.semantic.borderStrong,
+      borderRadius: 14,
+      opacity: 1,
+    },
+    googleIconSlot: {
+      width: 16,
+      height: 16,
+      marginRight: 2,
+    },
+    signUpLink: {
+      minHeight: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'center',
+    },
+    signUpText: {
+      fontFamily: typography.fontFamily.regular,
+      fontSize: typography.fontSize.sm,
+      lineHeight: 18,
+      letterSpacing: typography.letterSpacing.normal,
+      textAlign: 'center',
+    },
+    signUpAction: {
+      fontFamily: typography.fontFamily.regular,
+      letterSpacing: typography.letterSpacing.normal,
+    },
+  });

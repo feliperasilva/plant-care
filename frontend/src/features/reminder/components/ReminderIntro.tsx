@@ -1,10 +1,13 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 export function ReminderIntro() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.intro}>
       <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.introBell}>
@@ -25,7 +28,8 @@ export function ReminderIntro() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   intro: {
     minHeight: 76,
     marginTop: 16,

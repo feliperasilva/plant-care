@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 type GardenSummaryCardProps = {
   plantsCount: string;
@@ -13,6 +14,9 @@ export function GardenSummaryCard({
   plantsCount,
   tasksTodayCount,
 }: GardenSummaryCardProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+
   return (
     <Card style={styles.card}>
       <Typography style={styles.title}>Visão geral do jardim</Typography>
@@ -31,6 +35,9 @@ type SummaryMetricProps = {
 };
 
 function SummaryMetric({ label, value }: SummaryMetricProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+
   return (
     <View style={styles.metric}>
       <Typography style={styles.metricValue}>{value}</Typography>
@@ -41,14 +48,15 @@ function SummaryMetric({ label, value }: SummaryMetricProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) =>
+  StyleSheet.create({
   card: {
     width: '100%',
     minHeight: 117,
     padding: spacing.md,
     paddingHorizontal: '4.68%',
     borderWidth: 1,
-    borderColor: colors.green[100],
+    borderColor: isDark ? colors.green[200] : colors.green[100],
     borderRadius: radius.xl,
     backgroundColor: colors.green[50],
   },
@@ -70,7 +78,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricValue: {
-    color: colors.green[800],
+    color: isDark ? colors.semantic.textPrimary : colors.green[800],
     fontFamily: typography.fontFamily.bold,
     fontSize: typography.fontSize['3xl'],
     lineHeight: typography.fontSize['3xl'] * typography.lineHeight.tight,
@@ -88,6 +96,6 @@ const styles = StyleSheet.create({
     width: 1,
     height: 44,
     marginHorizontal: '6.5%',
-    backgroundColor: 'rgba(183, 228, 199, 0.4)',
+    backgroundColor: isDark ? colors.green[300] : 'rgba(183, 228, 199, 0.4)',
   },
 });

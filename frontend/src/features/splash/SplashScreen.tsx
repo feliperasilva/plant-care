@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, spacing, typography } from '@/theme';
+import { type AppColors, spacing, typography, useAppTheme } from '@/theme';
 
 const DEFAULT_SPLASH_DURATION_MS = 2400;
 const LOGO_GROW_DURATION_MS = 650;
@@ -33,6 +33,8 @@ export function SplashScreen({
   onFinish,
   onReady,
 }: SplashScreenProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const hasNotifiedReadyRef = useRef(false);
   const hasFinishedRef = useRef(false);
 
@@ -107,7 +109,7 @@ export function SplashScreen({
       accessibilityLabel="PlantCare"
       onLayout={handleLayout}
       style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <View style={styles.brandContainer}>
         <Animated.View style={logoAnimatedStyle}>
@@ -115,7 +117,11 @@ export function SplashScreen({
             accessibilityElementsHidden
             contentFit="contain"
             importantForAccessibility="no"
-            source={require('@/assets/images/brand/plantcare-symbol.png')}
+            source={
+              isDark
+                ? require('@/assets/images/brand/Símbolo de duas folhas.png')
+                : require('@/assets/images/brand/plantcare-symbol.png')
+            }
             style={styles.symbol}
           />
         </Animated.View>
@@ -128,27 +134,28 @@ export function SplashScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.green[50],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm + 4,
-  },
-  symbol: {
-    width: 68,
-    height: 88,
-  },
-  wordmark: {
-    color: colors.green[800],
-    fontFamily: typography.fontFamily.bold,
-    fontSize: typography.fontSize['3xl'],
-    lineHeight: 34,
-    letterSpacing: typography.letterSpacing.tight,
-  },
-});
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.green[50],
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    brandContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm + 4,
+    },
+    symbol: {
+      width: 68,
+      height: 88,
+    },
+    wordmark: {
+      color: colors.green[800],
+      fontFamily: typography.fontFamily.bold,
+      fontSize: typography.fontSize['3xl'],
+      lineHeight: 34,
+      letterSpacing: typography.letterSpacing.tight,
+    },
+  });
