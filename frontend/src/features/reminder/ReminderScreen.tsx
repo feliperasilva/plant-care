@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,7 @@ import {
   type CareLogType,
   type CareRecurrenceType,
 } from '@/services/plants/plantsApi';
-import { colors, spacing, typography } from '@/theme';
+import { type AppColors, spacing, typography, useAppTheme } from '@/theme';
 
 import { CareTypeGroup } from './components/CareTypeGroup';
 import { DateTimeSection } from './components/DateTimeSection';
@@ -125,6 +125,8 @@ function didNotificationScheduleChange(
 }
 
 export function ReminderScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -573,7 +575,8 @@ export function ReminderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,

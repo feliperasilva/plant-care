@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -28,7 +28,7 @@ import {
   type DailyForecastDto,
   type WeatherForecastDto,
 } from '@/services/weather/weatherApi';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 const HOURLY_DEMO_ITEMS = [
   {
@@ -173,6 +173,8 @@ function formatDailyItem(item: DailyForecastDto) {
 }
 
 export function WeatherScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -561,7 +563,8 @@ export function WeatherScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
@@ -609,7 +612,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -670,7 +673,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -704,7 +707,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.full,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -778,7 +781,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: radius.full,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     borderWidth: 1,
     borderColor: colors.green[100],
     alignItems: 'center',
@@ -791,7 +794,7 @@ const styles = StyleSheet.create({
   metricCard: {
     flex: 1,
     borderRadius: radius.lg,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 2,
@@ -846,7 +849,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingVertical: 12,
     paddingHorizontal: 6,
     alignItems: 'center',
@@ -881,7 +884,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: spacing.md,
     paddingVertical: 14,
     flexDirection: 'row',

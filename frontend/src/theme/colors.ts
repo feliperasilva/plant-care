@@ -73,5 +73,86 @@ export const colors = {
   },
 } as const;
 
+type DeepString<T> = {
+  [K in keyof T]: T[K] extends string ? string : DeepString<T[K]>;
+};
+
+export type AppColors = DeepString<typeof colors>;
+
+export const darkColors: AppColors = {
+  primary: {
+    main: "#78C99C",
+    dark: "#D8F3DC",
+    accent: "#52B788",
+    backgroundSoft: "#1D382C",
+    background: "#101A15",
+  },
+  green: {
+    50: "#1D382C",
+    100: "#284B39",
+    200: "#365C47",
+    300: "#7BA489",
+    400: "#52B788",
+    500: "#78C99C",
+    600: "#91D8AC",
+    700: "#91D8AC",
+    800: "#D8F3DC",
+    900: "#EFF6F0",
+  },
+  neutral: {
+    gray50: "#101A15",
+    gray100: "#1D3026",
+    gray200: "#18271F",
+    gray300: "#40594B",
+    gray400: "#40594B",
+    gray500: "#7BA489",
+    gray600: "#A8BCAD",
+    gray700: "#BECFC3",
+    gray800: "#D8F3DC",
+    gray900: "#EFF6F0",
+  },
+  success: {
+    50: "#1D382C",
+    100: "#365C47",
+    500: "#52B788",
+    700: "#91D8AC",
+  },
+  warning: {
+    50: "#2B2213",
+    100: "#42331B",
+    500: "#F0B44C",
+    700: "#FAD28C",
+  },
+  error: {
+    50: "#2D1819",
+    100: "#482426",
+    500: "#EC6E6A",
+    700: "#F7A8A5",
+  },
+  info: {
+    50: "#152530",
+    100: "#20394A",
+    500: "#67A9CA",
+    700: "#A6D4EA",
+  },
+  semantic: {
+    textPrimary: "#EFF6F0",
+    textSecondary: "#BECFC3",
+    textMuted: "#A8BCAD",
+    textInverse: "#10271A",
+    surface: "#101A15",
+    surfaceSecondary: "#18271F",
+    border: "#40594B",
+    borderStrong: "#40594B",
+    actionPrimary: "#78C99C",
+    actionPrimaryHover: "#91D8AC",
+    actionSecondary: "#284B39",
+    statusSuccess: "#52B788",
+    statusWarning: "#F0B44C",
+    statusError: "#EC6E6A",
+    statusInfo: "#67A9CA",
+  },
+};
+
 export type ColorName = keyof typeof colors;
 export type SemanticColorName = keyof typeof colors.semantic;

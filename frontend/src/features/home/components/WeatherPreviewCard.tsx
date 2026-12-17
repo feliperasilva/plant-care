@@ -1,10 +1,11 @@
+import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 import type { WeatherDemo } from '../data/homeDemoData';
 
@@ -13,6 +14,8 @@ type WeatherPreviewCardProps = {
 };
 
 export function WeatherPreviewCard({ weather }: WeatherPreviewCardProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
 
   return (
@@ -50,7 +53,8 @@ export function WeatherPreviewCard({ weather }: WeatherPreviewCardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   card: {
     width: '100%',
     height: 96,

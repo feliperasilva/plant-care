@@ -1,9 +1,9 @@
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import { formatReminderDate, formatReminderTime } from '../data/reminderOptions';
 
@@ -69,6 +69,8 @@ export function DateTimeSection({
   onChangeDate,
   onChangeTime,
 }: DateTimeSectionProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [activePicker, setActivePicker] = useState<ActivePicker>(null);
   const [draftDate, setDraftDate] = useState<Date>(date);
   const [viewYear, setViewYear] = useState<number>(date.getFullYear());
@@ -415,7 +417,8 @@ export function DateTimeSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   section: {
     width: '100%',
     flexDirection: 'row',

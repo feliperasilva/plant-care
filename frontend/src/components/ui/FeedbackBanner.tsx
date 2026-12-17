@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 export type FeedbackBannerVariant = 'error' | 'success' | 'info';
 
@@ -12,7 +13,9 @@ interface FeedbackBannerProps {
   variant?: FeedbackBannerVariant;
 }
 
-const BANNER_VARIANTS: Record<
+const getBannerVariants = (
+  colors: AppColors
+): Record<
   FeedbackBannerVariant,
   {
     backgroundColor: string;
@@ -21,7 +24,7 @@ const BANNER_VARIANTS: Record<
     textColor: string;
     iconName: { ios: 'checkmark.circle.fill' | 'exclamationmark.circle.fill' | 'info.circle.fill'; android: 'check_circle' | 'error' | 'info'; web: 'check_circle' | 'error' | 'info' };
   }
-> = {
+> => ({
   error: {
     backgroundColor: colors.error[50],
     borderColor: colors.error[100],
@@ -32,7 +35,7 @@ const BANNER_VARIANTS: Record<
   success: {
     backgroundColor: colors.success[50],
     borderColor: colors.green[200],
-    iconColor: colors.primary.main,
+    iconColor: colors.semantic.actionPrimary,
     textColor: colors.green[900],
     iconName: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
   },
@@ -43,14 +46,15 @@ const BANNER_VARIANTS: Record<
     textColor: colors.info[700],
     iconName: { ios: 'info.circle.fill', android: 'info', web: 'info' },
   },
-};
+});
 
 export function FeedbackBanner({ message, variant = 'error' }: FeedbackBannerProps) {
+  const { colors } = useAppTheme();
+  const palette = useMemo(() => getBannerVariants(colors)[variant], [colors, variant]);
+
   if (!message) {
     return null;
   }
-
-  const palette = BANNER_VARIANTS[variant];
 
   return (
     <Animated.View

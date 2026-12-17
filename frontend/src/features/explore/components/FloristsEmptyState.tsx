@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 interface FloristsEmptyStateProps {
   title?: string;
@@ -13,6 +14,9 @@ export function FloristsEmptyState({
   title = 'Ainda não há floriculturas disponíveis',
   description = 'Volte em breve para descobrir lojas e explorar seus produtos.',
 }: FloristsEmptyStateProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.card}>
       <View
@@ -34,7 +38,8 @@ export function FloristsEmptyState({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   card: {
     marginTop: 24,
     borderRadius: radius.xl,

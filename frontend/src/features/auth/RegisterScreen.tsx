@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/ToastContext';
 import { Typography } from '@/components/ui/Typography';
 import { toApiError } from '@/services/api/errors';
-import { colors, spacing, typography } from '@/theme';
+import { type AppColors, spacing, typography, useAppTheme } from '@/theme';
 
 import { useAuth } from './AuthContext';
 import { type RegisterFieldErrors, validateRegisterForm } from './authValidation';
@@ -30,6 +30,8 @@ import { LoginBrand } from './components/LoginBrand';
 import { LoginTextField } from './components/LoginTextField';
 
 export function RegisterScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const usableHeight = Math.max(0, height - insets.top - insets.bottom);
@@ -301,7 +303,8 @@ export function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,

@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 import { RECURRENCE_OPTIONS } from '../data/reminderOptions';
 import type { CustomRecurrenceConfig, CustomRecurrenceUnit, RecurrenceType } from '../types';
@@ -20,6 +21,8 @@ export function RecurrenceSection({
   onChange,
   onChangeCustom,
 }: RecurrenceSectionProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const updateInterval = (delta: number) => {
     const nextInterval = Math.max(1, Math.min(90, customConfig.interval + delta));
     onChangeCustom({ ...customConfig, interval: nextInterval });
@@ -111,7 +114,8 @@ export function RecurrenceSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   section: {
     width: '100%',
   },

@@ -1,9 +1,9 @@
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import type { PlantOption } from '../types';
 
@@ -22,6 +22,8 @@ export function PlantSelectorField({
   error,
   disabled = false,
 }: PlantSelectorFieldProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [expanded, setExpanded] = useState(false);
 
   const selectedPlant = plants.find((plant) => plant.id === selectedPlantId);
@@ -121,7 +123,8 @@ export function PlantSelectorField({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   section: {
     width: '100%',
   },

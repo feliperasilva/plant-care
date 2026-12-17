@@ -8,10 +8,10 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing } from '@/theme';
+import { type AppColors, radius, spacing, useAppTheme } from '@/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline';
 
@@ -37,6 +37,8 @@ export function Button({
   variant = 'primary',
   ...props
 }: ButtonProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const textColor = variant === 'primary' ? 'textInverse' : 'actionPrimary';
   const isDisabled = disabled || loading;
 
@@ -69,36 +71,37 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-  },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  primary: {
-    backgroundColor: colors.semantic.actionPrimary,
-  },
-  secondary: {
-    backgroundColor: colors.semantic.actionSecondary,
-  },
-  outline: {
-    backgroundColor: colors.semantic.surface,
-    borderColor: colors.semantic.border,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-});
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    base: {
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+    },
+    content: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+    },
+    primary: {
+      backgroundColor: colors.primary.main,
+    },
+    secondary: {
+      backgroundColor: colors.semantic.actionSecondary,
+    },
+    outline: {
+      backgroundColor: colors.semantic.surfaceSecondary,
+      borderColor: colors.semantic.border,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    pressed: {
+      opacity: 0.8,
+    },
+  });

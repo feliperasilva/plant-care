@@ -14,7 +14,7 @@ import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -40,7 +40,9 @@ interface ToastContextValue {
 
 const DEFAULT_DURATION_MS = 3500;
 
-const TOAST_VARIANTS: Record<
+const getToastVariants = (
+  colors: AppColors
+): Record<
   ToastType,
   {
     backgroundColor: string;
@@ -49,11 +51,11 @@ const TOAST_VARIANTS: Record<
     textColor: string;
     iconName: { ios: 'checkmark.circle.fill' | 'exclamationmark.circle.fill' | 'info.circle.fill'; android: 'check_circle' | 'error' | 'info'; web: 'check_circle' | 'error' | 'info' };
   }
-> = {
+> => ({
   success: {
     backgroundColor: colors.success[50],
     borderColor: colors.green[200],
-    iconColor: colors.primary.main,
+    iconColor: colors.semantic.actionPrimary,
     textColor: colors.green[900],
     iconName: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
   },
@@ -71,11 +73,12 @@ const TOAST_VARIANTS: Record<
     textColor: colors.info[700],
     iconName: { ios: 'info.circle.fill', android: 'info', web: 'info' },
   },
-};
+});
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: PropsWithChildren) {
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const nextIdRef = useRef(1);
@@ -117,7 +120,7 @@ export function ToastProvider({ children }: PropsWithChildren) {
     [showToast, hideToast]
   );
 
-  const variant = toast ? TOAST_VARIANTS[toast.type] : null;
+  const variant = toast ? getToastVariants(colors)[toast.type] : null;
 
   return (
     <ToastContext.Provider value={value}>
@@ -199,7 +202,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.lg,
     borderWidth: 1,
-    shadowColor: colors.neutral.gray900,
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,

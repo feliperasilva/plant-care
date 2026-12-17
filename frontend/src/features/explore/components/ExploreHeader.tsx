@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 interface ExploreHeaderProps {
   searchQuery?: string;
@@ -16,6 +17,8 @@ export function ExploreHeader({
   onChangeSearchQuery,
   searchEditable = true,
 }: ExploreHeaderProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
 
   const handleBack = () => {
@@ -87,7 +90,8 @@ export function ExploreHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   header: {
     minHeight: 44,
     flexDirection: 'row',

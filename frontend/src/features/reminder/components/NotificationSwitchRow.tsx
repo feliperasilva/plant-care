@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 interface NotificationSwitchRowProps {
   value: boolean;
@@ -9,6 +10,8 @@ interface NotificationSwitchRowProps {
 }
 
 export function NotificationSwitchRow({ value, onValueChange }: NotificationSwitchRowProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <Pressable
       accessibilityLabel="Receber notificação"
@@ -24,7 +27,8 @@ export function NotificationSwitchRow({ value, onValueChange }: NotificationSwit
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   row: {
     minHeight: 52,
     borderRadius: radius.lg,

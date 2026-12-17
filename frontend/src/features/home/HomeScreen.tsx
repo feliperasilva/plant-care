@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { useAuth } from '@/features/auth/AuthContext';
-import { colors, spacing } from '@/theme';
+import { type AppColors, spacing, useAppTheme } from '@/theme';
 
 import { AddPlantButton } from './components/AddPlantButton';
 import { FloristSection } from './components/FloristSection';
@@ -24,6 +24,8 @@ import { WeatherPreviewCard } from './components/WeatherPreviewCard';
 import { useHomeData } from './useHomeData';
 
 export function HomeScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { isAuthenticated, isRestoring, user } = useAuth();
   const { data, isLoading, isRefreshing, errorMessage, refresh } = useHomeData();
@@ -116,7 +118,8 @@ export function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
