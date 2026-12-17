@@ -1,12 +1,3 @@
-import {
-  GoogleSignin,
-  isCancelledResponse,
-  isErrorWithCode,
-  isSuccessResponse,
-  statusCodes,
-} from '@react-native-google-signin/google-signin';
-import { useCallback, useEffect, useState } from 'react';
-
 export interface UseGoogleSignInOptions {
   onSuccessToken: (idToken: string) => Promise<void>;
   onError: (message: string) => void;
@@ -17,6 +8,32 @@ export interface UseGoogleSignInResult {
   isLoading: boolean;
   signIn: () => Promise<void>;
 }
+
+/**
+ * Temporarily disabled stub so the app builds cleanly without
+ * `@react-native-google-signin/google-signin` installed.
+ */
+export function useGoogleSignIn(options: UseGoogleSignInOptions): UseGoogleSignInResult {
+  void options;
+
+  return {
+    isConfigured: false,
+    isLoading: false,
+    signIn: async () => undefined,
+  };
+}
+
+/*
+ * Preserved native Google Sign-In implementation for future activation:
+ *
+import {
+  GoogleSignin,
+  isCancelledResponse,
+  isErrorWithCode,
+  isSuccessResponse,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
+import { useCallback, useEffect, useState } from 'react';
 
 const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
@@ -88,3 +105,4 @@ export function useGoogleSignIn({
     signIn,
   };
 }
+*/

@@ -1,9 +1,3 @@
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useState } from 'react';
-
-WebBrowser.maybeCompleteAuthSession();
-
 export interface UseGoogleSignInOptions {
   onSuccessToken: (idToken: string) => Promise<void>;
   onError: (message: string) => void;
@@ -14,6 +8,29 @@ export interface UseGoogleSignInResult {
   isLoading: boolean;
   signIn: () => Promise<void>;
 }
+
+/**
+ * Temporarily disabled stub so the web app builds cleanly without
+ * `expo-auth-session` installed.
+ */
+export function useGoogleSignIn(options: UseGoogleSignInOptions): UseGoogleSignInResult {
+  void options;
+
+  return {
+    isConfigured: false,
+    isLoading: false,
+    signIn: async () => undefined,
+  };
+}
+
+/*
+ * Preserved web Google Sign-In implementation for future activation:
+ *
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback, useEffect, useState } from 'react';
+
+WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
@@ -100,3 +117,4 @@ export function useGoogleSignIn({
     signIn,
   };
 }
+*/
