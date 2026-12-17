@@ -47,7 +47,8 @@ export function ResetPasswordScreen() {
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const confirmRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const [token, setToken] = useState(typeof initialToken === 'string' ? initialToken : '');
+  const [tokenInput, setTokenInput] = useState<string | null>(null);
+  const token = tokenInput ?? (typeof initialToken === 'string' ? initialToken : '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -164,7 +165,7 @@ export function ResetPasswordScreen() {
                 error={fieldErrors.token}
                 iconName={{ ios: 'key', android: 'vpn_key', web: 'vpn_key' }}
                 onChangeText={(value) => {
-                  setToken(value);
+                  setTokenInput(value);
                   if (fieldErrors.token) {
                     setFieldErrors((prev) => ({ ...prev, token: undefined }));
                   }

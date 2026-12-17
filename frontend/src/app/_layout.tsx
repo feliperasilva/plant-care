@@ -95,6 +95,11 @@ function RootContent() {
   }, []);
 
   const isBootReady = isSplashDone && onboardingChecked && isThemeLoaded && !isRestoring;
+  const isPublicDeepLink =
+    !isAuthenticated &&
+    (pathname === '/reset-password' ||
+      pathname === '/forgot-password' ||
+      pathname === '/register');
   const initialRoute = isAuthenticated ? '/' : hasSeenOnboarding ? '/login' : '/onboarding';
 
   useEffect(() => {
@@ -103,11 +108,17 @@ function RootContent() {
     }
 
     hasNavigatedRef.current = true;
-    router.replace(initialRoute);
-  }, [initialRoute, isBootReady, router]);
+    if (!isPublicDeepLink) {
+      router.replace(initialRoute);
+    }
+  }, [initialRoute, isBootReady, isPublicDeepLink, router]);
 
   useEffect(() => {
-    if (!isBootReady || !isSplashOverlayVisible || pathname !== initialRoute) {
+    if (
+      !isBootReady ||
+      !isSplashOverlayVisible ||
+      (pathname !== initialRoute && !isPublicDeepLink)
+    ) {
       return;
     }
 
@@ -116,7 +127,7 @@ function RootContent() {
     });
 
     return () => cancelAnimationFrame(frameId);
-  }, [initialRoute, isBootReady, isSplashOverlayVisible, pathname]);
+  }, [initialRoute, isBootReady, isPublicDeepLink, isSplashOverlayVisible, pathname]);
 
   return (
     <View style={styles.rootContainer}>
