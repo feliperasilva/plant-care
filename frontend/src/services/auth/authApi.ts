@@ -82,3 +82,31 @@ export async function logoutRequest(refreshToken?: string): Promise<void> {
     // Best-effort logout on server; local tokens are cleared regardless.
   }
 }
+
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}
+
+export async function forgotPasswordRequest(email: string): Promise<void> {
+  try {
+    await apiClient.post('/auth/password/forgot', { email });
+  } catch (error) {
+    throw toApiError(
+      error,
+      'Não foi possível solicitar a recuperação de senha. Tente novamente.',
+    );
+  }
+}
+
+export async function resetPasswordRequest(payload: ResetPasswordPayload): Promise<void> {
+  try {
+    await apiClient.post('/auth/password/reset', payload);
+  } catch (error) {
+    throw toApiError(
+      error,
+      'Não foi possível redefinir sua senha. Verifique o código e tente novamente.',
+    );
+  }
+}
