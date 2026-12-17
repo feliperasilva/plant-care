@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -28,6 +28,7 @@ import { AuthDecorations } from './components/AuthDecorations';
 import { AuthErrorBanner } from './components/AuthErrorBanner';
 import { LoginBrand } from './components/LoginBrand';
 import { LoginTextField } from './components/LoginTextField';
+import { useGoogleSignIn } from './useGoogleSignIn';
 
 export function RegisterScreen() {
   const { colors } = useAppTheme();
@@ -38,7 +39,7 @@ export function RegisterScreen() {
   const compactness = Math.min(1, Math.max(0, (820 - usableHeight) / 200));
   const space = (reference: number, compact: number) =>
     reference + (compact - reference) * compactness;
-  const { registerClient } = useAuth();
+  const { registerClient, loginWithGoogle } = useAuth();
   const { showToast } = useToast();
   const nameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -51,6 +52,43 @@ export function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleGoogleSuccess = useCallback(
+    async (idToken: string) => {
+      setFieldErrors({});
+      setErrorMessage(null);
+      try {
+        await loginWithGoogle({ idToken, rememberMe: true });
+        showToast({ type: 'success', message: 'Cadastro com Google concluído com sucesso.' });
+        router.replace('/');
+      } catch (error) {
+        const apiError = toApiError(
+          error,
+          'Não foi possível continuar com o Google. Tente novamente.'
+        );
+        setErrorMessage(apiError.message);
+        showToast({ type: 'error', message: apiError.message, durationMs: 4000 });
+      }
+    },
+    [loginWithGoogle, showToast]
+  );
+
+  const handleGoogleError = useCallback(
+    (message: string) => {
+      setErrorMessage(message);
+      showToast({ type: 'error', message, durationMs: 4000 });
+    },
+    [showToast]
+  );
+
+  const {
+    isConfigured: isGoogleConfigured,
+    isLoading: isGoogleLoading,
+    signIn: handleGoogleSignIn,
+  } = useGoogleSignIn({
+    onSuccessToken: handleGoogleSuccess,
+    onError: handleGoogleError,
+  });
 
   const handleRegister = async () => {
     if (isLoading) {
@@ -265,9 +303,13 @@ export function RegisterScreen() {
             </View>
 
             <Button
-              accessibilityHint="A autenticação com Google ainda não está disponível."
+              accessibilityHint={
+                isGoogleConfigured
+                  ? 'Continuar usando sua conta Google.'
+                  : 'A autenticação com Google não está configurada neste ambiente.'
+              }
               accessibilityLabel="Continuar com o Google"
-              disabled
+              disabled={!isGoogleConfigured || isLoading || isGoogleLoading}
               leadingIcon={
                 <Image
                   accessibilityElementsHidden
@@ -277,6 +319,8 @@ export function RegisterScreen() {
                   style={styles.googleIconSlot}
                 />
               }
+              loading={isGoogleLoading}
+              onPress={() => void handleGoogleSignIn()}
               style={[styles.googleButton, { marginTop: space(14, 8) }]}
               title="Continuar com o Google"
               titleStyle={styles.buttonLabel}

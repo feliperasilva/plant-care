@@ -57,6 +57,15 @@ export async function registerClientRequest(
   }
 }
 
+export async function googleLoginRequest(idToken: string): Promise<AuthTokensResponse> {
+  try {
+    const response = await apiClient.post<AuthTokensResponse>('/auth/google', { idToken });
+    return response.data;
+  } catch (error) {
+    throw toApiError(error, 'Não foi possível entrar com o Google. Tente novamente.');
+  }
+}
+
 export async function getProfileRequest(): Promise<AuthProfileResponse> {
   try {
     const response = await apiClient.get<AuthProfileResponse>('/auth/me');
