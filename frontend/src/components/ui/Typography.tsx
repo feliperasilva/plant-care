@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { colors, type SemanticColorName, typography } from '@/theme';
+import { type SemanticColorName, typography, useAppTheme } from '@/theme';
 
 export type TypographyVariant = 'heading' | 'title' | 'body' | 'bodySmall' | 'caption' | 'label';
 
@@ -15,6 +15,8 @@ export function Typography({
   variant = 'body',
   ...props
 }: TypographyProps) {
+  const { colors } = useAppTheme();
+
   return (
     <Text
       {...props}

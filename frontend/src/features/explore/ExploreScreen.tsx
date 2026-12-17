@@ -6,13 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
 import { HomeBottomNavigation } from '@/features/home/components/HomeBottomNavigation';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import { ExploreHeader } from './components/ExploreHeader';
 import { FloristsEmptyState } from './components/FloristsEmptyState';
 import { EXPLORE_FLORISTS_DEMO } from './data/floristsDemoData';
 
 export function ExploreScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -114,7 +116,8 @@ export function ExploreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,

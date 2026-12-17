@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 import { CareTaskCard } from './CareTaskCard';
 import type { CareTaskDemo } from '../data/homeDemoData';
@@ -16,6 +17,9 @@ export function TodayCareSection({
   careTasks,
   pendingTasksLabel,
 }: TodayCareSectionProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+
   return (
     <View style={styles.section}>
       <View style={styles.headingRow}>
@@ -39,7 +43,8 @@ export function TodayCareSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) =>
+  StyleSheet.create({
   section: {
     marginTop: 20,
   },
@@ -57,7 +62,7 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.normal,
   },
   pendingCount: {
-    color: colors.semantic.textMuted,
+    color: isDark ? colors.green[600] : colors.semantic.textMuted,
     fontFamily: typography.fontFamily.medium,
     fontSize: typography.fontSize.sm,
     lineHeight: typography.fontSize.sm * 1.4,

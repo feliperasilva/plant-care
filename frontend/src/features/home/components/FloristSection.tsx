@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 import type { FloristDemo } from '../data/homeDemoData';
 
@@ -12,6 +13,9 @@ type FloristSectionProps = {
 };
 
 export function FloristSection({ florist }: FloristSectionProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+
   return (
     <View style={styles.section}>
       <View style={styles.headingRow}>
@@ -74,7 +78,8 @@ export function FloristSection({ florist }: FloristSectionProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) =>
+  StyleSheet.create({
   section: {
     marginTop: 20,
   },
@@ -110,7 +115,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.semantic.border,
     borderRadius: radius.xl,
-    backgroundColor: colors.semantic.surface,
+    backgroundColor: isDark ? colors.semantic.surfaceSecondary : colors.semantic.surface,
   },
   floristIcon: {
     width: 52,

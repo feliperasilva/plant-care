@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -30,7 +30,7 @@ import {
   type PlantIdentificationCandidateDto,
   type PlantIdentificationResultDto,
 } from '@/services/plants/plantsApi';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import { hydrateLocalPlantPhotos, setLocalPlantPhoto } from './plantPhotoStore';
 
@@ -111,6 +111,8 @@ const ENVIRONMENT_OPTIONS: readonly EnvironmentOption[] = [
 ];
 
 export function AddPlantScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -887,7 +889,8 @@ export function AddPlantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
@@ -968,7 +971,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.green[300],
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     gap: 14,
   },
   photoCardHeader: {
@@ -1191,7 +1194,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 16,
     justifyContent: 'center',
   },
@@ -1204,7 +1207,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1246,7 +1249,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1275,7 +1278,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },

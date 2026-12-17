@@ -1,13 +1,16 @@
+import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HomeBottomNavigation } from '@/features/home/components/HomeBottomNavigation';
-import { colors, spacing } from '@/theme';
+import { type AppColors, spacing, useAppTheme } from '@/theme';
 
 import { ExploreHeader } from './components/ExploreHeader';
 import { FloristsEmptyState } from './components/FloristsEmptyState';
 
 export function ExploreEmptyScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
   return (
@@ -29,7 +32,8 @@ export function ExploreEmptyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,

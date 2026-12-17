@@ -1,5 +1,7 @@
-export { colors } from './colors';
-export type { ColorName, SemanticColorName } from './colors';
+export { colors, darkColors } from './colors';
+export type { AppColors, ColorName, SemanticColorName } from './colors';
+export { AppThemeProvider, useAppTheme } from './ThemeContext';
+export type { ThemeMode } from './ThemeContext';
 export { radius } from './radius';
 export type { RadiusToken } from './radius';
 export { spacing } from './spacing';

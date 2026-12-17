@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 import type { SponsoredProductDemo } from '../data/homeDemoData';
 
@@ -14,6 +15,9 @@ type SponsoredProductSectionProps = {
 export function SponsoredProductSection({
   product,
 }: SponsoredProductSectionProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.section}>
       <Typography style={styles.heading}>Recomendado para seu jardim</Typography>
@@ -66,7 +70,8 @@ export function SponsoredProductSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   section: {
     marginTop: 20,
   },
@@ -93,7 +98,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.semantic.border,
     borderRadius: radius.xl,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
   },
   productRow: {
     height: 100,

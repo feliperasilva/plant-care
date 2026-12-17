@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -29,7 +29,7 @@ import {
   type FollowedFloristDto,
   type ProfilePreferencesDto,
 } from '@/services/profile/profileApi';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import {
   hydrateLocalProfileAvatarUri,
@@ -43,6 +43,8 @@ const DEFAULT_PREFERENCES: ProfilePreferencesDto = {
 };
 
 export function ProfileScreen() {
+  const { colors, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -501,7 +503,7 @@ export function ProfileScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => void handleToggleTemperatureUnit()}
-              style={styles.menuRow}>
+              style={[styles.menuRow, styles.rowDivider]}>
               <SymbolView
                 accessibilityElementsHidden
                 importantForAccessibility="no"
@@ -520,6 +522,36 @@ export function ProfileScreen() {
                 size={16}
                 tintColor={colors.semantic.textMuted}
               />
+            </Pressable>
+
+            <Pressable
+              accessibilityLabel="Modo escuro"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: isDark }}
+              onPress={() => void toggleTheme()}
+              style={styles.menuRow}>
+              <SymbolView
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                name={{
+                  ios: isDark ? 'moon.fill' : 'sun.max',
+                  android: isDark ? 'dark_mode' : 'light_mode',
+                  web: isDark ? 'dark_mode' : 'light_mode',
+                }}
+                size={20}
+                tintColor={colors.semantic.actionPrimary}
+              />
+              <Typography style={styles.menuRowLabel}>Aparência</Typography>
+              <Typography style={styles.menuRowValue}>
+                {isDark ? 'Escuro' : 'Claro'}
+              </Typography>
+              <View
+                style={[
+                  styles.switchTrack,
+                  isDark ? styles.switchTrackOn : styles.switchTrackOff,
+                ]}>
+                <View style={styles.switchThumb} />
+              </View>
             </Pressable>
           </View>
 
@@ -748,7 +780,8 @@ export function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
@@ -848,7 +881,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     padding: spacing.md,
   },
   emptyCardText: {
@@ -899,7 +932,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: spacing.md,
   },
   menuRow: {
@@ -944,7 +977,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: radius.full,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
   },
   logoutRow: {
     marginTop: 24,
@@ -999,7 +1032,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     paddingHorizontal: 14,
     color: colors.semantic.textPrimary,
     fontFamily: typography.fontFamily.regular,
@@ -1016,7 +1049,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },

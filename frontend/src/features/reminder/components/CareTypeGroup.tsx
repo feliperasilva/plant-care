@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, typography } from '@/theme';
+import { type AppColors, typography, useAppTheme } from '@/theme';
 
 import { CARE_OPTIONS } from '../data/reminderOptions';
 import type { CareType } from '../types';
@@ -13,6 +14,8 @@ interface CareTypeGroupProps {
 }
 
 export function CareTypeGroup({ value, onChange }: CareTypeGroupProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.section}>
       <Typography style={styles.label}>Tipo de cuidado</Typography>
@@ -47,7 +50,8 @@ export function CareTypeGroup({ value, onChange }: CareTypeGroupProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   section: {
     width: '100%',
   },

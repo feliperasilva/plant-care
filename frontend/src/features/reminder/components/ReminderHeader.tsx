@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, typography } from '@/theme';
+import { type AppColors, typography, useAppTheme } from '@/theme';
 
 interface ReminderHeaderProps {
   onBack: () => void;
@@ -10,6 +11,8 @@ interface ReminderHeaderProps {
 }
 
 export function ReminderHeader({ onBack, title = 'Definir lembrete' }: ReminderHeaderProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.header}>
       <Pressable
@@ -31,7 +34,8 @@ export function ReminderHeader({ onBack, title = 'Definir lembrete' }: ReminderH
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   header: {
     width: '100%',
     minHeight: 44,

@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
-import { colors, radius, typography } from '@/theme';
+import { type AppColors, radius, typography, useAppTheme } from '@/theme';
 
 export type BottomNavTabId = 'home' | 'plants' | 'explore' | 'weather' | 'profile';
 
@@ -54,6 +55,8 @@ export function HomeBottomNavigation({
   bottomInset,
   activeTab = 'home',
 }: HomeBottomNavigationProps) {
+  const { colors, isDark } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const labelFontSize =
@@ -111,15 +114,16 @@ export function HomeBottomNavigation({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors, isDark: boolean) =>
+  StyleSheet.create({
   navigation: {
     minHeight: 82,
     flexDirection: 'row',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: colors.neutral.gray200,
+    borderTopColor: isDark ? colors.semantic.border : colors.neutral.gray200,
     paddingTop: 8,
-    backgroundColor: colors.semantic.surface,
+    backgroundColor: isDark ? colors.semantic.surfaceSecondary : colors.semantic.surface,
   },
   tab: {
     flex: 1,

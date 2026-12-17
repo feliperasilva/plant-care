@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
   Pressable,
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Typography } from '@/components/ui/Typography';
 import { AuthDecorations } from '@/features/auth/components/AuthDecorations';
 import { LoginBrand } from '@/features/auth/components/LoginBrand';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import { markOnboardingCompleted } from './onboardingStorage';
 
@@ -50,6 +50,8 @@ const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
 ];
 
 export function OnboardingScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -197,7 +199,8 @@ export function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
@@ -272,8 +275,8 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: colors.primary.main,
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.semantic.actionPrimary,
+    backgroundColor: colors.semantic.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
@@ -282,7 +285,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   loginButtonText: {
-    color: colors.primary.main,
+    color: colors.semantic.actionPrimary,
     fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.md,
     lineHeight: 20,

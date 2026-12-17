@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { Typography } from '@/components/ui/Typography';
 import { useAuth } from '@/features/auth/AuthContext';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 type HomeHeaderProps = {
   greetingName: string;
@@ -47,6 +47,8 @@ const QUICK_MENU_ITEMS: readonly QuickMenuItem[] = [
 ];
 
 export function HomeHeader({ greetingName }: HomeHeaderProps) {
+  const { colors, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { isAuthenticated, logout } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
@@ -68,12 +70,47 @@ export function HomeHeader({ greetingName }: HomeHeaderProps) {
   return (
     <View style={styles.header}>
       <View style={styles.brandRow}>
-        <Image
-          accessibilityLabel="PlantCare"
-          contentFit="contain"
-          source={require('@/assets/images/brand/plantcare-logo.svg')}
-          style={styles.brandSignature}
-        />
+        <Pressable
+          accessibilityLabel={isDark ? 'Ativar modo claro' : 'Ativar modo escuro'}
+          accessibilityRole="button"
+          accessibilityState={{ checked: isDark }}
+          onPress={() => void toggleTheme()}
+          style={({ pressed }) => [styles.themeButton, pressed && styles.headerButtonPressed]}>
+          <SymbolView
+            name={{
+              ios: isDark ? 'sun.max.fill' : 'moon.fill',
+              android: isDark ? 'light_mode' : 'dark_mode',
+              web: isDark ? 'light_mode' : 'dark_mode',
+            }}
+            size={20}
+            tintColor={isDark ? colors.green[600] : colors.semantic.actionPrimary}
+          />
+        </Pressable>
+
+        {isDark ? (
+          <View accessible accessibilityLabel="PlantCare" style={styles.darkBrand}>
+            <Image
+              accessibilityElementsHidden
+              contentFit="contain"
+              importantForAccessibility="no"
+              source={require('@/assets/images/brand/Símbolo de duas folhas.png')}
+              style={styles.darkBrandSymbol}
+            />
+            <Typography
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={styles.darkBrandName}>
+              PlantCare
+            </Typography>
+          </View>
+        ) : (
+          <Image
+            accessibilityLabel="PlantCare"
+            contentFit="contain"
+            source={require('@/assets/images/brand/plantcare-logo.svg')}
+            style={styles.brandSignature}
+          />
+        )}
 
         <Pressable
           accessibilityLabel="Abrir menu de acesso rápido"
@@ -83,7 +120,7 @@ export function HomeHeader({ greetingName }: HomeHeaderProps) {
           <SymbolView
             name={{ ios: 'line.3.horizontal', android: 'menu', web: 'menu' }}
             size={22}
-            tintColor={colors.semantic.actionPrimary}
+            tintColor={isDark ? colors.green[600] : colors.semantic.actionPrimary}
           />
         </Pressable>
       </View>
@@ -151,7 +188,8 @@ export function HomeHeader({ greetingName }: HomeHeaderProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
   },
@@ -164,6 +202,38 @@ const styles = StyleSheet.create({
   brandSignature: {
     width: 132,
     height: 105,
+  },
+  darkBrand: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  darkBrandSymbol: {
+    width: 52,
+    height: 68,
+  },
+  darkBrandName: {
+    marginTop: -2,
+    color: colors.semantic.textPrimary,
+    fontFamily: typography.fontFamily.bold,
+    fontSize: typography.fontSize.xl,
+    lineHeight: 24,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  themeButton: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.neutral.gray300,
+    borderRadius: radius.lg,
+    backgroundColor: colors.neutral.gray100,
+  },
+  headerButtonPressed: {
+    opacity: 0.75,
   },
   menuButton: {
     position: 'absolute',

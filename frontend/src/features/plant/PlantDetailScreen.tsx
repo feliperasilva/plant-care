@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -27,19 +27,23 @@ import {
   deletePlant,
   deletePlantEvolutionEntry,
   getPlant,
+  getPlantCareRecommendations,
   listPlantCareLogs,
   listPlantCareSchedules,
   listPlantEvolutionEntries,
   resolvePlantAssetUrl,
   type CareLogDto,
   type CareLogType,
+  type CareMatchLevel,
   type CareScheduleDto,
   type EvolutionEntryDto,
+  type PlantCareRecommendationDto,
   type PlantDto,
   type PlantEnvironment,
+  type PlantLightLevel,
 } from '@/services/plants/plantsApi';
 import { getWeatherForecast, type WeatherForecastDto } from '@/services/weather/weatherApi';
-import { colors, radius, spacing, typography } from '@/theme';
+import { type AppColors, radius, spacing, typography, useAppTheme } from '@/theme';
 
 import {
   hydrateLocalPlantPhotos,
@@ -61,6 +65,24 @@ const ENVIRONMENT_LABELS: Record<PlantEnvironment, string> = {
   OUTDOOR: 'Ambiente externo',
   BOTH: 'Interno e externo',
 };
+
+const LIGHT_LEVEL_LABELS: Record<PlantLightLevel, string> = {
+  FULL_SUN: 'Sol pleno',
+  PARTIAL_SHADE: 'Meia-sombra',
+  INDIRECT_BRIGHT: 'Luz indireta brilhante',
+  LOW_LIGHT: 'Pouca luz',
+};
+
+const MATCH_LEVEL_LABELS: Record<CareMatchLevel, string> = {
+  SPECIES: 'Espécie',
+  GENUS: 'Gênero',
+  FAMILY: 'Família',
+  GENERIC: 'Cuidado geral',
+};
+
+function formatCareIntervalLabel(days: number): string {
+  return days === 1 ? 'Todos os dias' : `A cada ${days} dias`;
+}
 
 function formatDateBr(isoDate: string): string {
   const date = new Date(isoDate);
@@ -146,6 +168,8 @@ function getCareIcon(type: CareLogType) {
 }
 
 export function PlantDetailScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -161,6 +185,11 @@ export function PlantDetailScreen() {
   const [evolutionOrder, setEvolutionOrder] = useState<'desc' | 'asc'>('desc');
   const [showAllEvolution, setShowAllEvolution] = useState(false);
   const [weather, setWeather] = useState<WeatherForecastDto | null>(null);
+  const [careRecommendation, setCareRecommendation] =
+    useState<PlantCareRecommendationDto | null>(null);
+  const [isLoadingCareRecommendation, setIsLoadingCareRecommendation] = useState(false);
+  const [careRecommendationError, setCareRecommendationError] = useState<string | null>(null);
+  const loadedCarePlantIdRef = useRef<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isCareModalVisible, setIsCareModalVisible] = useState(false);
@@ -173,6 +202,22 @@ export function PlantDetailScreen() {
   const [entryToDelete, setEntryToDelete] = useState<EvolutionEntryDto | null>(null);
   const [isDeletingEntry, setIsDeletingEntry] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadCareRecommendations = useCallback(async (targetPlantId: string) => {
+    setIsLoadingCareRecommendation(true);
+    setCareRecommendationError(null);
+    try {
+      const recommendation = await getPlantCareRecommendations(targetPlantId, 'pt');
+      setCareRecommendation(recommendation);
+      loadedCarePlantIdRef.current = targetPlantId;
+    } catch (error) {
+      setCareRecommendationError(
+        toApiError(error, 'Não foi possível carregar as recomendações de cuidado.').message
+      );
+    } finally {
+      setIsLoadingCareRecommendation(false);
+    }
+  }, []);
 
   const loadDetails = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -188,6 +233,12 @@ export function PlantDetailScreen() {
         setIsLoading(true);
       }
       setErrorMessage(null);
+
+      const shouldFetchCare =
+        mode === 'refresh' || loadedCarePlantIdRef.current !== plantId;
+      if (shouldFetchCare && loadedCarePlantIdRef.current !== plantId) {
+        setCareRecommendation(null);
+      }
 
       try {
         const loadLiveWeather = async () => {
@@ -221,6 +272,7 @@ export function PlantDetailScreen() {
           ),
           loadLiveWeather().catch(() => null),
           hydrateLocalPlantPhotos(),
+          ...(shouldFetchCare ? [loadCareRecommendations(plantId)] : []),
         ]);
         setPlant(plantData);
         setSchedules(Array.isArray(schedulesData) ? schedulesData : []);
@@ -236,7 +288,7 @@ export function PlantDetailScreen() {
         setIsRefreshing(false);
       }
     },
-    [evolutionOrder, isAuthenticated, isRestoring, plantId]
+    [evolutionOrder, isAuthenticated, isRestoring, loadCareRecommendations, plantId]
   );
 
   useFocusEffect(
@@ -683,6 +735,247 @@ export function PlantDetailScreen() {
                 </View>
               </>
             ) : null}
+
+            <View style={styles.recommendationHeaderRow}>
+              <Typography style={styles.recommendationSectionTitle}>
+                Recomendações de cuidado
+              </Typography>
+              {careRecommendation ? (
+                <View style={styles.recommendationMatchBadge}>
+                  <Typography style={styles.recommendationMatchText}>
+                    {MATCH_LEVEL_LABELS[careRecommendation.matchLevel]}
+                  </Typography>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.sectionCard}>
+              {isLoadingCareRecommendation && !careRecommendation ? (
+                <View style={styles.recommendationStateContainer}>
+                  <View style={styles.recommendationLoadingRow}>
+                    <ActivityIndicator color={colors.semantic.actionPrimary} size="small" />
+                    <Typography style={styles.guideDescription}>
+                      Carregando recomendações de cuidado...
+                    </Typography>
+                  </View>
+                </View>
+              ) : careRecommendationError && !careRecommendation ? (
+                <View style={styles.recommendationStateContainer}>
+                  <View style={styles.recommendationErrorContainer}>
+                    <FeedbackBanner message={careRecommendationError} variant="error" />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => void loadCareRecommendations(plantId)}
+                      style={styles.recommendationRetryButton}>
+                      <Typography style={styles.recommendationRetryText}>Tentar novamente</Typography>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : careRecommendation ? (
+                <>
+                  {careRecommendation.summary?.trim() ? (
+                    <View style={styles.recommendationSummaryBox}>
+                      <Typography style={styles.recommendationSummary}>
+                        {careRecommendation.summary.trim()}
+                      </Typography>
+                    </View>
+                  ) : null}
+
+                  {careRecommendation.watering?.summary?.trim() ? (
+                    <View style={[styles.recommendationItem, styles.recommendationItemDivider]}>
+                      <View style={styles.recommendationIconBadge}>
+                        <SymbolView
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          name={{ ios: 'drop.fill', android: 'water_drop', web: 'water_drop' }}
+                          size={18}
+                          tintColor={colors.semantic.actionPrimary}
+                        />
+                      </View>
+                      <View style={styles.recommendationContent}>
+                        <View style={styles.recommendationItemHeader}>
+                          <Typography style={styles.recommendationItemTitle}>Rega</Typography>
+                          <View style={styles.recommendationHighlightBadge}>
+                            <Typography style={styles.recommendationHighlightText}>
+                              {formatCareIntervalLabel(careRecommendation.watering.intervalDays)}
+                            </Typography>
+                          </View>
+                        </View>
+                        <Typography style={styles.recommendationItemDescription}>
+                          {careRecommendation.watering.summary.trim()}
+                        </Typography>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {careRecommendation.light?.summary?.trim() ? (
+                    <View style={[styles.recommendationItem, styles.recommendationItemDivider]}>
+                      <View style={styles.recommendationIconBadge}>
+                        <SymbolView
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          name={{ ios: 'sun.max.fill', android: 'wb_sunny', web: 'wb_sunny' }}
+                          size={18}
+                          tintColor={colors.semantic.actionPrimary}
+                        />
+                      </View>
+                      <View style={styles.recommendationContent}>
+                        <View style={styles.recommendationItemHeader}>
+                          <Typography style={styles.recommendationItemTitle}>Iluminação</Typography>
+                          <View style={styles.recommendationHighlightBadge}>
+                            <Typography style={styles.recommendationHighlightText}>
+                              {LIGHT_LEVEL_LABELS[careRecommendation.light.level] ??
+                                careRecommendation.light.level}
+                            </Typography>
+                          </View>
+                        </View>
+                        <Typography style={styles.recommendationItemDescription}>
+                          {careRecommendation.light.summary.trim()}
+                        </Typography>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {careRecommendation.fertilizing?.summary?.trim() ? (
+                    <View style={[styles.recommendationItem, styles.recommendationItemDivider]}>
+                      <View style={styles.recommendationIconBadge}>
+                        <SymbolView
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          name={{ ios: 'leaf.fill', android: 'eco', web: 'eco' }}
+                          size={18}
+                          tintColor={colors.semantic.actionPrimary}
+                        />
+                      </View>
+                      <View style={styles.recommendationContent}>
+                        <View style={styles.recommendationItemHeader}>
+                          <Typography style={styles.recommendationItemTitle}>Adubação</Typography>
+                          {careRecommendation.fertilizing.intervalDays != null ? (
+                            <View style={styles.recommendationHighlightBadge}>
+                              <Typography style={styles.recommendationHighlightText}>
+                                {formatCareIntervalLabel(careRecommendation.fertilizing.intervalDays)}
+                              </Typography>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Typography style={styles.recommendationItemDescription}>
+                          {careRecommendation.fertilizing.summary.trim()}
+                        </Typography>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {careRecommendation.pruning?.summary?.trim() ? (
+                    <View style={[styles.recommendationItem, styles.recommendationItemDivider]}>
+                      <View style={styles.recommendationIconBadge}>
+                        <SymbolView
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          name={{ ios: 'scissors', android: 'content_cut', web: 'content_cut' }}
+                          size={18}
+                          tintColor={colors.semantic.actionPrimary}
+                        />
+                      </View>
+                      <View style={styles.recommendationContent}>
+                        <View style={styles.recommendationItemHeader}>
+                          <Typography style={styles.recommendationItemTitle}>
+                            Poda e manutenção
+                          </Typography>
+                        </View>
+                        <Typography style={styles.recommendationItemDescription}>
+                          {careRecommendation.pruning.summary.trim()}
+                        </Typography>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  <View
+                    style={[
+                      styles.recommendationItem,
+                      careRecommendation.warnings.length > 0
+                        ? styles.recommendationItemDivider
+                        : undefined,
+                    ]}>
+                    <View style={styles.recommendationIconBadge}>
+                      <SymbolView
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        name={{
+                          ios: careRecommendation.rainSensitive ? 'cloud.rain.fill' : 'house.fill',
+                          android: careRecommendation.rainSensitive ? 'rainy' : 'home_and_garden',
+                          web: careRecommendation.rainSensitive ? 'rainy' : 'home_and_garden',
+                        }}
+                        size={18}
+                        tintColor={colors.semantic.actionPrimary}
+                      />
+                    </View>
+                    <View style={styles.recommendationContent}>
+                      <View style={styles.recommendationItemHeader}>
+                        <Typography style={styles.recommendationItemTitle}>
+                          Ambiente e chuva
+                        </Typography>
+                        <View
+                          style={[
+                            styles.recommendationHighlightBadge,
+                            careRecommendation.rainSensitive && styles.recommendationRainWarningBadge,
+                          ]}>
+                          <Typography
+                            style={[
+                              styles.recommendationHighlightText,
+                              careRecommendation.rainSensitive && styles.recommendationRainWarningText,
+                            ]}>
+                            {careRecommendation.rainSensitive
+                              ? 'Sensível à chuva'
+                              : (ENVIRONMENT_LABELS[careRecommendation.recommendedEnvironment] ??
+                                careRecommendation.recommendedEnvironment)}
+                          </Typography>
+                        </View>
+                      </View>
+                      <Typography style={styles.recommendationItemDescription}>
+                        {`${ENVIRONMENT_LABELS[careRecommendation.recommendedEnvironment] ?? careRecommendation.recommendedEnvironment}. ${
+                          careRecommendation.rainSensitive
+                            ? 'Proteja a planta em dias chuvosos.'
+                            : 'Tolera exposição moderada à chuva.'
+                        }`}
+                      </Typography>
+                    </View>
+                  </View>
+
+                  {careRecommendation.warnings.length > 0 ? (
+                    <View style={styles.warningBox}>
+                      <View style={styles.warningHeader}>
+                        <SymbolView
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          name={{
+                            ios: 'exclamationmark.triangle.fill',
+                            android: 'warning',
+                            web: 'warning',
+                          }}
+                          size={18}
+                          tintColor={colors.warning[700]}
+                        />
+                        <Typography style={styles.warningTitle}>Alertas importantes</Typography>
+                      </View>
+                      <View style={styles.warningList}>
+                        {careRecommendation.warnings.map((warning, index) => (
+                          <View key={`${index}-${warning}`} style={styles.warningItemRow}>
+                            <View style={styles.warningBullet} />
+                            <Typography style={styles.warningText}>{warning}</Typography>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </>
+              ) : (
+                <View style={styles.recommendationStateContainer}>
+                  <Typography style={styles.guideDescription}>
+                    Nenhuma recomendação disponível para esta planta no momento.
+                  </Typography>
+                </View>
+              )}
+            </View>
 
             <View style={styles.sectionHeaderRow}>
               <Typography style={styles.sectionTitleNoMargin}>Clima e sua planta</Typography>
@@ -1180,7 +1473,8 @@ export function PlantDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.semantic.surface,
@@ -1235,7 +1529,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     overflow: 'hidden',
   },
   heroImage: {
@@ -1343,7 +1637,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     overflow: 'hidden',
   },
   upcomingRow: {
@@ -1634,7 +1928,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.semantic.actionPrimary,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1766,7 +2060,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.semantic.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.semantic.surfaceSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1823,5 +2117,177 @@ const styles = StyleSheet.create({
     backgroundColor: colors.semantic.actionPrimary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  recommendationHeaderRow: {
+    marginTop: 24,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  recommendationSectionTitle: {
+    flexShrink: 1,
+    color: colors.green[800],
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.lg,
+    lineHeight: 24,
+    letterSpacing: 0,
+  },
+  recommendationMatchBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.green[200],
+    backgroundColor: colors.green[50],
+  },
+  recommendationMatchText: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.xs,
+    lineHeight: 14,
+  },
+  recommendationStateContainer: {
+    padding: spacing.md,
+  },
+  recommendationLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  recommendationErrorContainer: {
+    gap: 12,
+  },
+  recommendationRetryButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.semantic.actionPrimary,
+  },
+  recommendationRetryText: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.sm,
+  },
+  recommendationSummaryBox: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.semantic.border,
+  },
+  recommendationSummary: {
+    color: colors.semantic.textSecondary,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.md,
+    lineHeight: 21,
+  },
+  recommendationItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+  },
+  recommendationItemDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.semantic.border,
+  },
+  recommendationIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
+    backgroundColor: colors.semantic.actionSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  recommendationContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  recommendationItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  recommendationItemTitle: {
+    color: colors.green[800],
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.md,
+    lineHeight: 20,
+  },
+  recommendationHighlightBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    backgroundColor: colors.semantic.actionSecondary,
+  },
+  recommendationHighlightText: {
+    color: colors.semantic.actionPrimary,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.xs,
+    lineHeight: 15,
+  },
+  recommendationRainWarningBadge: {
+    backgroundColor: colors.warning[100],
+  },
+  recommendationRainWarningText: {
+    color: colors.warning[700],
+  },
+  recommendationItemDescription: {
+    color: colors.semantic.textSecondary,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.sm,
+    lineHeight: 20,
+  },
+  warningBox: {
+    margin: spacing.md,
+    padding: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.warning[100],
+    backgroundColor: colors.warning[50],
+    gap: 10,
+  },
+  warningHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  warningTitle: {
+    color: colors.warning[700],
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.md,
+    lineHeight: 20,
+  },
+  warningList: {
+    gap: 8,
+  },
+  warningItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  warningBullet: {
+    width: 5,
+    height: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.warning[700],
+    marginTop: 7,
+  },
+  warningText: {
+    flex: 1,
+    color: colors.warning[700],
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.sm,
+    lineHeight: 20,
   },
 });
