@@ -316,6 +316,10 @@ export function EditProfileScreen() {
                 </Pressable>
               </View>
 
+              <Typography style={styles.photoFormatHint}>
+                Formatos aceitos: JPG, PNG ou WEBP.
+              </Typography>
+
               {avatarUri ? (
                 <Pressable
                   accessibilityRole="button"
@@ -570,6 +574,13 @@ const createStyles = (colors: AppColors) =>
   photoActionsRow: {
     flexDirection: 'row',
     gap: 10,
+  },
+  photoFormatHint: {
+    color: colors.semantic.textMuted,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.xs,
+    lineHeight: 16,
+    textAlign: 'center',
   },
   photoActionButton: {
     minHeight: 40,

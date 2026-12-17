@@ -564,6 +564,10 @@ export function AddPlantScreen() {
                   </Pressable>
                 </View>
 
+                <Typography style={styles.photoFormatHint}>
+                  Formatos aceitos: JPG ou PNG (máx. 10 MB).
+                </Typography>
+
                 {photoUri ? (
                   <Pressable
                     accessibilityLabel="Identificar planta pela foto"
@@ -1004,6 +1008,13 @@ const createStyles = (colors: AppColors) =>
     fontSize: typography.fontSize.sm,
     lineHeight: 18,
     letterSpacing: 0,
+  },
+  photoFormatHint: {
+    color: colors.semantic.textMuted,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.xs,
+    lineHeight: 16,
+    textAlign: 'center',
   },
   photoPreviewWrapper: {
     alignItems: 'center',

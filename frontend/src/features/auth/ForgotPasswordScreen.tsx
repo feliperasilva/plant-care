@@ -99,7 +99,7 @@ export function ForgotPasswordScreen() {
             styles.scrollContent,
             {
               justifyContent: 'flex-start',
-              paddingTop: insets.top + space(32, 16),
+              paddingTop: insets.top + space(20, 12),
               paddingBottom: insets.bottom + space(40, 24),
             },
           ]}
@@ -111,25 +111,28 @@ export function ForgotPasswordScreen() {
             <Pressable
               accessibilityLabel="Voltar para o login"
               accessibilityRole="button"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={8}
               onPress={() => router.replace('/login')}
-              style={styles.backButton}>
+              style={({ pressed }) => [
+                styles.backButton,
+                { marginBottom: space(10, 4) },
+                pressed && styles.backButtonPressed,
+              ]}>
               <SymbolView
+                accessibilityElementsHidden
+                importantForAccessibility="no"
                 name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-                size={18}
+                size={26}
                 tintColor={colors.semantic.actionPrimary}
               />
-              <Typography color="actionPrimary" style={styles.backLabel} variant="caption">
-                Voltar para o login
-              </Typography>
             </Pressable>
 
             <LoginBrand
               scale={1 - compactness * 0.14}
-              style={{ marginBottom: space(28, 16) }}
+              style={{ marginBottom: space(24, 14) }}
             />
 
-            <View style={[styles.accentDivider, { marginBottom: space(20, 14) }]} />
+            <View style={[styles.accentDivider, { marginBottom: space(16, 12) }]} />
 
             <Typography style={styles.title} variant="title">
               Recuperar senha
@@ -170,11 +173,28 @@ export function ForgotPasswordScreen() {
             <AuthErrorBanner message={errorMessage} />
 
             {isSent ? (
-              <View style={styles.sentBanner}>
-                <Typography style={styles.sentText} variant="bodySmall">
-                  Verifique sua caixa de entrada (e também a pasta de spam). Copie o código
-                  recebido para criar uma nova senha.
-                </Typography>
+              <View accessibilityRole="alert" style={styles.sentBanner}>
+                <SymbolView
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  name={{
+                    ios: 'checkmark.circle.fill',
+                    android: 'check_circle',
+                    web: 'check_circle',
+                  }}
+                  size={20}
+                  style={styles.sentIcon}
+                  tintColor={colors.semantic.actionPrimary}
+                />
+                <View style={styles.sentContent}>
+                  <Typography style={styles.sentTitle} variant="bodySmall">
+                    Instruções enviadas
+                  </Typography>
+                  <Typography style={styles.sentText} variant="bodySmall">
+                    Verifique sua caixa de entrada (e também a pasta de spam). Copie o código
+                    recebido para criar uma nova senha.
+                  </Typography>
+                </View>
               </View>
             ) : null}
 
@@ -224,55 +244,79 @@ const createStyles = (colors: AppColors) =>
       maxWidth: 342,
     },
     backButton: {
-      flexDirection: 'row',
+      width: 40,
+      height: 40,
+      marginLeft: -8,
+      borderRadius: 10,
       alignItems: 'center',
+      justifyContent: 'center',
       alignSelf: 'flex-start',
-      gap: 6,
-      marginBottom: spacing.md,
     },
-    backLabel: {
-      fontFamily: typography.fontFamily.medium,
-      fontSize: typography.fontSize.sm,
+    backButtonPressed: {
+      opacity: 0.72,
     },
     accentDivider: {
-      height: 1.5,
+      width: 32,
+      height: 3,
+      borderRadius: 999,
       backgroundColor: colors.primary.accent,
-      opacity: 0.35,
     },
     title: {
       fontFamily: typography.fontFamily.semibold,
       fontSize: typography.fontSize['2xl'],
       lineHeight: 31.2,
-      color: colors.primary.dark,
+      letterSpacing: typography.letterSpacing.tight,
+      color: colors.green[800],
     },
     supportingText: {
       fontFamily: typography.fontFamily.regular,
       fontSize: typography.fontSize.md,
-      lineHeight: 21,
+      lineHeight: 22,
       color: colors.semantic.textSecondary,
     },
     sentBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
       marginTop: spacing.md,
       padding: spacing.md,
-      borderRadius: 12,
+      borderRadius: 14,
       borderWidth: 1,
       borderColor: colors.primary.accent,
-      backgroundColor: colors.semantic.surfaceSecondary,
+      backgroundColor: colors.green[50],
+    },
+    sentIcon: {
+      marginTop: 1,
+    },
+    sentContent: {
+      flex: 1,
+      gap: 4,
+    },
+    sentTitle: {
+      fontFamily: typography.fontFamily.semibold,
+      fontSize: typography.fontSize.sm,
+      lineHeight: 19,
+      color: colors.green[800],
     },
     sentText: {
       fontFamily: typography.fontFamily.regular,
       fontSize: typography.fontSize.sm,
-      lineHeight: 19,
-      color: colors.primary.dark,
+      lineHeight: 20,
+      color: colors.green[800],
     },
     primaryButton: {
       minHeight: 52,
       borderRadius: 14,
+      shadowColor: colors.primary.dark,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.14,
+      shadowRadius: 8,
+      elevation: 2,
     },
     secondaryButton: {
       minHeight: 52,
       borderRadius: 14,
-      backgroundColor: colors.semantic.surface,
+      backgroundColor: colors.semantic.surfaceSecondary,
       borderColor: colors.semantic.borderStrong,
     },
     buttonLabel: {

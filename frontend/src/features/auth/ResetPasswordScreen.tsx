@@ -114,7 +114,7 @@ export function ResetPasswordScreen() {
             styles.scrollContent,
             {
               justifyContent: 'flex-start',
-              paddingTop: insets.top + space(32, 16),
+              paddingTop: insets.top + space(20, 12),
               paddingBottom: insets.bottom + space(40, 24),
             },
           ]}
@@ -126,25 +126,28 @@ export function ResetPasswordScreen() {
             <Pressable
               accessibilityLabel="Voltar"
               accessibilityRole="button"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={8}
               onPress={() => router.back()}
-              style={styles.backButton}>
+              style={({ pressed }) => [
+                styles.backButton,
+                { marginBottom: space(10, 4) },
+                pressed && styles.backButtonPressed,
+              ]}>
               <SymbolView
+                accessibilityElementsHidden
+                importantForAccessibility="no"
                 name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-                size={18}
+                size={26}
                 tintColor={colors.semantic.actionPrimary}
               />
-              <Typography color="actionPrimary" style={styles.backLabel} variant="caption">
-                Voltar
-              </Typography>
             </Pressable>
 
             <LoginBrand
               scale={1 - compactness * 0.14}
-              style={{ marginBottom: space(24, 14) }}
+              style={{ marginBottom: space(20, 12) }}
             />
 
-            <View style={[styles.accentDivider, { marginBottom: space(18, 12) }]} />
+            <View style={[styles.accentDivider, { marginBottom: space(16, 12) }]} />
 
             <Typography style={styles.title} variant="title">
               Redefinir senha
@@ -268,36 +271,44 @@ const createStyles = (colors: AppColors) =>
       maxWidth: 342,
     },
     backButton: {
-      flexDirection: 'row',
+      width: 40,
+      height: 40,
+      marginLeft: -8,
+      borderRadius: 10,
       alignItems: 'center',
+      justifyContent: 'center',
       alignSelf: 'flex-start',
-      gap: 6,
-      marginBottom: spacing.md,
     },
-    backLabel: {
-      fontFamily: typography.fontFamily.medium,
-      fontSize: typography.fontSize.sm,
+    backButtonPressed: {
+      opacity: 0.72,
     },
     accentDivider: {
-      height: 1.5,
+      width: 32,
+      height: 3,
+      borderRadius: 999,
       backgroundColor: colors.primary.accent,
-      opacity: 0.35,
     },
     title: {
       fontFamily: typography.fontFamily.semibold,
       fontSize: typography.fontSize['2xl'],
       lineHeight: 31.2,
-      color: colors.primary.dark,
+      letterSpacing: typography.letterSpacing.tight,
+      color: colors.green[800],
     },
     supportingText: {
       fontFamily: typography.fontFamily.regular,
       fontSize: typography.fontSize.md,
-      lineHeight: 21,
+      lineHeight: 22,
       color: colors.semantic.textSecondary,
     },
     primaryButton: {
       minHeight: 52,
       borderRadius: 14,
+      shadowColor: colors.primary.dark,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.14,
+      shadowRadius: 8,
+      elevation: 2,
     },
     buttonLabel: {
       fontFamily: typography.fontFamily.semibold,

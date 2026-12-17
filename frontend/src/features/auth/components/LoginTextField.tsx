@@ -58,6 +58,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+    const [isFocused, setIsFocused] = useState(false);
 
     const hasError = Boolean(error);
 
@@ -67,6 +68,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
           style={[
             styles.container,
             { paddingHorizontal: contentPaddingHorizontal },
+            isFocused && !hasError && styles.containerFocused,
             hasError && styles.containerError,
           ]}>
         <SymbolView
@@ -74,7 +76,7 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
           importantForAccessibility="no"
           name={iconName}
           size={20}
-          tintColor={colors.semantic.actionPrimary}
+          tintColor={hasError ? colors.error[500] : colors.semantic.actionPrimary}
         />
         <TextInput
           ref={ref}
@@ -83,7 +85,9 @@ export const LoginTextField = forwardRef<ComponentRef<typeof TextInput>, LoginTe
           autoComplete={autoComplete}
           autoCorrect={autoCorrect}
           keyboardType={keyboardType}
+          onBlur={() => setIsFocused(false)}
           onChangeText={onChangeText}
+          onFocus={() => setIsFocused(true)}
           onSubmitEditing={onSubmitEditing}
           placeholder={placeholder}
           placeholderTextColor={colors.semantic.textSecondary}
@@ -145,6 +149,10 @@ const createStyles = (colors: AppColors) =>
       borderColor: colors.semantic.border,
       borderRadius: radius.lg,
       backgroundColor: colors.semantic.surfaceSecondary,
+    },
+    containerFocused: {
+      borderColor: colors.semantic.actionPrimary,
+      backgroundColor: colors.semantic.surface,
     },
     containerError: {
       borderColor: colors.error[500],

@@ -448,6 +448,10 @@ export function AddEvolutionEntryScreen() {
                     <Typography style={styles.addPhotoButtonText}>Galeria</Typography>
                   </Pressable>
                 </View>
+
+                <Typography style={styles.photoFormatHint}>
+                  Formatos aceitos: JPG, PNG ou WEBP (máx. 10 MB).
+                </Typography>
               </View>
             </View>
 
@@ -724,6 +728,13 @@ const createStyles = (colors: AppColors) =>
     color: colors.semantic.textSecondary,
     fontFamily: typography.fontFamily.regular,
     fontSize: typography.fontSize.sm,
+  },
+  photoFormatHint: {
+    color: colors.semantic.textMuted,
+    fontFamily: typography.fontFamily.regular,
+    fontSize: typography.fontSize.xs,
+    lineHeight: 16,
+    textAlign: 'center',
   },
   photoPreviewWrapper: {
     alignItems: 'center',
